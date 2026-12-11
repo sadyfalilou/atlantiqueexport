@@ -203,19 +203,19 @@ export default async function CartPage({
                     </div>
 
                     <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant={
-                          line.temperatureClass === "frozen"
-                            ? "frozen"
-                            : line.temperatureClass === "refrigerated"
-                              ? "refrigerated"
-                              : line.temperatureClass === "fresh"
-                                ? "fresh"
-                                : "ambient"
-                        }
-                      >
-                        {tTemperature(line.temperatureClass)}
-                      </Badge>
+                      {line.temperatureClass !== "ambient" ? (
+                        <Badge
+                          variant={
+                            line.temperatureClass === "frozen"
+                              ? "frozen"
+                              : line.temperatureClass === "refrigerated"
+                                ? "refrigerated"
+                                : "fresh"
+                          }
+                        >
+                          {tTemperature(line.temperatureClass)}
+                        </Badge>
+                      ) : null}
                       {tooMany ? (
                         <span className="inline-flex items-center gap-1.5 text-sm text-warning">
                           <AlertTriangle aria-hidden="true" className="size-4" />

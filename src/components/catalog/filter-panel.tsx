@@ -93,7 +93,7 @@ export async function FilterPanel({
           {t("temperature")}
         </legend>
         <ul className="mt-3 space-y-0.5">
-          {TEMPERATURES.map((temperature) => (
+          {TEMPERATURES.filter((temperature) => temperature !== "ambient").map((temperature) => (
             <li key={temperature}>
               <FilterLink
                 href={`${pathname}${toggleValue(params, PARAM.temperature, temperature)}`}
