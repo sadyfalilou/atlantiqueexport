@@ -5,6 +5,14 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  experimental: {
+    // Par défaut, Next refuse un envoi de Server Action au-delà de 1 Mo, donc
+    // presque toute photo d'appareil. Les photos du catalogue sont plafonnées
+    // à 5 Mo chacune dans l'action ; cinq d'un coup, cela fait 25 Mo.
+    serverActions: {
+      bodySizeLimit: "25mb",
+    },
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     // Les photos de produits viennent du bucket `produits` de Supabase Storage.
