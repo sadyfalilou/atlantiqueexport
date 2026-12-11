@@ -413,10 +413,10 @@
 
     { "slug": "pulpe-de-madd", "code": "PMA", "cat": "produits-surgeles", "formats": ["500g", "1kg"],
       "brand": "atlantique-export", "temperature": "frozen", "supplier": null,
-      "fr": "Pulpe de madd congelée", "en": "Frozen madd pulp",
+      "fr": "Pulpe de Madd (graines)", "en": "Madd Pulp (seeds)",
       "shortFr": "Pulpe de madd surgelée, prête pour les jus et les smoothies.",
       "shortEn": "Frozen madd pulp, ready for juices and smoothies.",
-      "descFr": "La pulpe du fruit du madd, surgelée juste après préparation pour garder son acidité franche. À diluer pour un jus, ou à passer au mélangeur avec du lait pour un smoothie.",
-      "descEn": "Madd fruit pulp, frozen right after preparation to keep its bracing tartness. Dilute for juice, or blend with milk for a smoothie." }
+      "descFr": "La pulpe du fruit du madd, surgelée juste après préparation pour garder son acidité franche. À déguster nature, sucré ou épicé, ou en jus.",
+      "descEn": "Madd fruit pulp, frozen right after preparation to keep its bracing tartness. Enjoy it plain, sweetened or spiced, or as juice." }
   ]
 }
