@@ -167,9 +167,11 @@ export default async function ProductPage({
 
           <div>
             <div className="flex flex-wrap gap-2">
-              <Badge variant={temperatureVariant[product.temperatureClass]}>
-                {tTemperature(product.temperatureClass)}
-              </Badge>
+              {product.temperatureClass !== "ambient" ? (
+                <Badge variant={temperatureVariant[product.temperatureClass]}>
+                  {tTemperature(product.temperatureClass)}
+                </Badge>
+              ) : null}
               <Badge variant={stockVariant[product.stockStatus]}>
                 {tStock(product.stockStatus)}
               </Badge>
@@ -223,12 +225,14 @@ export default async function ProductPage({
                   </dd>
                 </div>
               ) : null}
-              <div className="flex gap-3">
-                <dt className="w-32 shrink-0 text-muted">{t("conservation")}</dt>
-                <dd className="font-semibold text-forest-900">
-                  {tTemperature(product.temperatureClass)}
-                </dd>
-              </div>
+              {product.temperatureClass !== "ambient" ? (
+                <div className="flex gap-3">
+                  <dt className="w-32 shrink-0 text-muted">{t("conservation")}</dt>
+                  <dd className="font-semibold text-forest-900">
+                    {tTemperature(product.temperatureClass)}
+                  </dd>
+                </div>
+              ) : null}
             </dl>
           </section>
         </div>

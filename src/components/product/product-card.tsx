@@ -71,11 +71,13 @@ export function ProductCard({
             <Badge variant="promo">{t("badge.promo")}</Badge>
           ) : null}
         </div>
-        <div className="absolute right-3 bottom-3">
-          <Badge variant={temperatureVariant[product.temperatureClass]}>
-            {t(`temperature.${product.temperatureClass}`)}
-          </Badge>
-        </div>
+        {product.temperatureClass !== "ambient" ? (
+          <div className="absolute right-3 bottom-3">
+            <Badge variant={temperatureVariant[product.temperatureClass]}>
+              {t(`temperature.${product.temperatureClass}`)}
+            </Badge>
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-4">
