@@ -134,6 +134,7 @@ export async function placeOrderAction(
     slotId: input.slotId || null,
     address,
     notes: input.notes ?? null,
+    customerName: input.fullName,
   });
 
   if (!result.ok) {

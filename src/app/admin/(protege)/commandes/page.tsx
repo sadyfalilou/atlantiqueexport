@@ -104,7 +104,9 @@ export default async function AdminOrdersPage({
               <tr>
                 <th scope="col" className="px-4 py-3">Commande</th>
                 <th scope="col" className="px-4 py-3">Client</th>
+                <th scope="col" className="px-4 py-3">Courriel</th>
                 <th scope="col" className="px-4 py-3">Réception</th>
+                <th scope="col" className="px-4 py-3">Instructions particulières</th>
                 <th scope="col" className="px-4 py-3">Paiement</th>
                 <th scope="col" className="px-4 py-3">Statut</th>
                 <th scope="col" className="px-4 py-3 text-right">Total</th>
@@ -124,7 +126,10 @@ export default async function AdminOrdersPage({
                       {formatDate(order.placedAt.slice(0, 10), "fr")}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-forest-900">{order.email}</td>
+                  <td className="px-4 py-3 text-forest-900">
+                    {order.customerName ?? <span className="text-muted">Non renseigné</span>}
+                  </td>
+                  <td className="px-4 py-3 text-forest-900 break-all">{order.email}</td>
                   <td className="px-4 py-3">
                     <span className="text-forest-900">
                       {METHOD_LABELS[order.method] ?? order.method}
@@ -134,6 +139,15 @@ export default async function AdminOrdersPage({
                         {formatDate(order.slot.date, "fr")} · {order.slot.startTime}
                       </span>
                     ) : null}
+                  </td>
+                  <td className="max-w-[16rem] px-4 py-3 text-forest-900">
+                    {order.notes ? (
+                      <span className="line-clamp-3 whitespace-pre-line" title={order.notes}>
+                        {order.notes}
+                      </span>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <PaymentBadge status={order.paymentStatus} />

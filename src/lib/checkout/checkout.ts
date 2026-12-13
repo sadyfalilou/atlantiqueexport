@@ -162,6 +162,8 @@ export interface PlaceOrderInput {
   notes: string | null;
   /** Renseigné si la personne est connectée ; NULL pour une commande invité. */
   userId?: string | null;
+  /** Nom saisi au formulaire, gardé quel que soit le mode de réception. */
+  customerName: string;
 }
 
 export type PlaceOrderResult =
@@ -200,6 +202,15 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
 
   const row = (Array.isArray(data) ? data[0] : data) as Row | undefined;
   if (!row) return { ok: false, message: "Commande non créée" };
+
+  // Le nom n'entre pas dans `place_order` : la fonction ne le connaît pas. Il
+  // est écrit juste après, sur la commande qu'elle vient de créer. Un échec
+  // ici ne doit pas faire échouer une commande déjà payable : on le consigne.
+  const { error: nameError } = await supabase
+    .from("orders")
+    .update({ customer_name: input.customerName.trim() })
+    .eq("order_number", row.order_number as string);
+  if (nameError) console.error("Nom du client non enregistré :", nameError);
 
   // Le jeton permet au client de consulter sa commande sans compte. Il est
   // rangé dans un cookie httpOnly ; on en conserve plusieurs, pour que
