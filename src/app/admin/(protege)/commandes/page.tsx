@@ -99,7 +99,7 @@ export default async function AdminOrdersPage({
         </p>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-lg border border-line bg-surface">
-          <table className="w-full min-w-[46rem] text-sm">
+          <table className="w-full min-w-[56rem] text-sm">
             <thead className="border-b border-line text-left text-xs tracking-wide text-muted uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3">Commande</th>
@@ -107,6 +107,7 @@ export default async function AdminOrdersPage({
                 <th scope="col" className="px-4 py-3">Courriel</th>
                 <th scope="col" className="px-4 py-3">Réception</th>
                 <th scope="col" className="px-4 py-3">Instructions particulières</th>
+                <th scope="col" className="px-4 py-3">Vendu par</th>
                 <th scope="col" className="px-4 py-3">Paiement</th>
                 <th scope="col" className="px-4 py-3">Statut</th>
                 <th scope="col" className="px-4 py-3 text-right">Total</th>
@@ -148,6 +149,9 @@ export default async function AdminOrdersPage({
                     ) : (
                       <span className="text-muted">—</span>
                     )}
+                  </td>
+                  <td className="px-4 py-3 text-forest-900">
+                    {order.soldBy ?? <span className="text-muted">—</span>}
                   </td>
                   <td className="px-4 py-3">
                     <PaymentBadge status={order.paymentStatus} />

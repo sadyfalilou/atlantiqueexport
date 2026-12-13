@@ -28,6 +28,8 @@ export interface AdminOrder {
   address: Record<string, string> | null;
   /** Nom saisi à la commande. Absent des ramassages : le formulaire ne le demande pas. */
   customerName: string | null;
+  /** Personne qui a vendu la commande, saisie par l'équipe. */
+  soldBy: string | null;
   slot: { date: string; startTime: string; endTime: string } | null;
   zoneName: string | null;
   items: Array<{
@@ -43,7 +45,7 @@ export interface AdminOrder {
 const ORDER_SELECT = `
   id, order_number, email, phone, status, payment_status, fulfillment_method,
   subtotal_cents, delivery_fee_cents, total_cents, placed_at, delivery_notes,
-  delivery_address, customer_name,
+  delivery_address, customer_name, sold_by,
   slot:delivery_slots(slot_date, start_time, end_time),
   zone:delivery_zones(name),
   items:order_items(product_name_snapshot, sku_snapshot, unit_label_snapshot,
@@ -53,7 +55,7 @@ const ORDER_SELECT = `
 const ORDER_SELECT_INNER_SLOT = `
   id, order_number, email, phone, status, payment_status, fulfillment_method,
   subtotal_cents, delivery_fee_cents, total_cents, placed_at, delivery_notes,
-  delivery_address, customer_name,
+  delivery_address, customer_name, sold_by,
   slot:delivery_slots!inner(slot_date, start_time, end_time),
   zone:delivery_zones(name),
   items:order_items(product_name_snapshot, sku_snapshot, unit_label_snapshot,
@@ -78,6 +80,7 @@ function toOrder(row: Row): AdminOrder {
     placedAt: row.placed_at as string,
     notes: (row.delivery_notes as string | null) ?? null,
     address: (row.delivery_address as Record<string, string> | null) ?? null,
+    soldBy: (row.sold_by as string | null) ?? null,
     customerName:
       (row.customer_name as string | null) ??
       (row.delivery_address as Record<string, string> | null)?.fullName ??

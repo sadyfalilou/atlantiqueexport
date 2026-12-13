@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OrderCustomerForm } from "@/components/admin/order-customer-form";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Banknote, CheckCircle2 } from "lucide-react";
@@ -171,14 +172,6 @@ export default async function AdminOrderPage({
           <section className="rounded-lg border border-line bg-surface p-5">
             <h2 className="font-display text-lg font-semibold text-forest-900">Client</h2>
             <dl className="mt-3 space-y-2 text-sm">
-              <div>
-                <dt className="text-muted">Courriel</dt>
-                <dd className="font-semibold text-forest-900">
-                  <a href={`mailto:${order.email}`} className="hover:underline">
-                    {order.email}
-                  </a>
-                </dd>
-              </div>
               {order.phone ? (
                 <div>
                   <dt className="text-muted">Téléphone</dt>
@@ -190,6 +183,13 @@ export default async function AdminOrderPage({
                 </div>
               ) : null}
             </dl>
+            <OrderCustomerForm
+              orderId={order.id}
+              customerName={order.customerName}
+              email={order.email}
+              notes={order.notes}
+              soldBy={order.soldBy}
+            />
           </section>
 
           <section className="rounded-lg border border-line bg-surface p-5">
@@ -218,11 +218,6 @@ export default async function AdminOrderPage({
                 <br />
                 {order.address.city} {order.address.postalCode}
               </address>
-            ) : null}
-            {order.notes ? (
-              <p className="mt-3 rounded-sm bg-cream-100 p-3 text-sm text-forest-900">
-                {order.notes}
-              </p>
             ) : null}
           </section>
 

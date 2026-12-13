@@ -151,6 +151,83 @@ const statusSchema = z.object({
   ]),
 });
 
+export type CustomerState = { status: "idle" | "saved" | "error"; message?: string };
+
+const customerInput = z.object({
+  orderId: z.uuid(),
+  customerName: z.string().trim().min(2, "Le nom doit compter au moins 2 caractères.").max(120),
+  email: z.email("Adresse courriel invalide.").max(254),
+  notes: z.string().trim().max(1000, "Instructions trop longues (1000 caractères au maximum)."),
+  soldBy: z.string().trim().max(120, "Nom trop long (120 caractères au maximum)."),
+});
+
+/**
+ * Corrige le nom, le courriel et les instructions d'une commande.
+ *
+ * Le courriel compte : les messages de suivi partent désormais à la nouvelle
+ * adresse. La mise à jour n'envoie rien elle-même.
+ */
+export async function updateOrderCustomerAction(
+  _previous: CustomerState,
+  formData: FormData,
+): Promise<CustomerState> {
+  const member = await getStaffMember();
+  if (!member || !hasRole(member, "super_admin", "manager")) {
+    return { status: "error", message: "Vous n'avez pas les droits nécessaires." };
+  }
+
+  const parsed = customerInput.safeParse({
+    orderId: formData.get("orderId"),
+    customerName: formData.get("customerName") ?? "",
+    email: formData.get("email") ?? "",
+    notes: formData.get("notes") ?? "",
+    soldBy: formData.get("soldBy") ?? "",
+  });
+  if (!parsed.success) {
+    return { status: "error", message: parsed.error.issues[0]?.message ?? "Formulaire incomplet." };
+  }
+  const input = parsed.data;
+
+  const supabase = createAdminClient();
+  const { data: order } = await supabase
+    .from("orders")
+    .select("order_number, customer_name, email, delivery_notes, sold_by")
+    .eq("id", input.orderId)
+    .limit(1)
+    .maybeSingle();
+  if (!order) return { status: "error", message: "Commande introuvable." };
+
+  const email = input.email.toLowerCase();
+  const notes = input.notes === "" ? null : input.notes;
+  const soldBy = input.soldBy === "" ? null : input.soldBy;
+  const changed = [
+    input.customerName !== (order.customer_name ?? "") && "nom",
+    email !== (order.email as string) && "courriel",
+    notes !== ((order.delivery_notes as string | null) ?? null) && "instructions",
+    soldBy !== ((order.sold_by as string | null) ?? null) && "vendeur",
+  ].filter(Boolean);
+
+  if (changed.length === 0) return { status: "saved", message: "Aucune modification." };
+
+  const { error } = await supabase
+    .from("orders")
+    .update({ customer_name: input.customerName, email, delivery_notes: notes, sold_by: soldBy })
+    .eq("id", input.orderId);
+  if (error) {
+    console.error("Mise à jour du client refusée :", error);
+    return { status: "error", message: "Enregistrement impossible. Réessayez." };
+  }
+
+  // Le journal garde les champs modifiés, jamais leurs valeurs : un courriel
+  // ou des instructions n'ont rien à faire dans un journal d'audit.
+  await logAdminAction(member.userId, "order.customer.update", "orders", input.orderId, {
+    fields: changed,
+  });
+  revalidatePath(`/admin/commandes/${order.order_number}`);
+  revalidatePath("/admin/commandes");
+  return { status: "saved", message: "Client mis à jour." };
+}
+
 export async function updateOrderStatusAction(formData: FormData): Promise<void> {
   const member = await getStaffMember();
   if (!member || !hasRole(member, "super_admin", "manager", "picker", "driver")) return;
