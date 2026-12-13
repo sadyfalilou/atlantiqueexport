@@ -532,6 +532,20 @@ export function getEntryVariant(product: Product) {
 }
 
 /**
+ * Le format de référence pour le prix au kilo d'une carte : le plus grand
+ * format à poids fixe. Le prix au kilo du plus petit format est mécaniquement
+ * plus élevé (le conditionnement coûte cher) ; l'afficher sur la carte donnait
+ * un prix au kilo supérieur à celui du format de 1 kg.
+ */
+export function getReferenceVariant(product: Product) {
+  const weighed = product.variants.filter((v) => v.netWeightG && v.netWeightG > 0);
+  if (weighed.length === 0) return getEntryVariant(product);
+  return weighed.reduce((largest, current) =>
+    (current.netWeightG ?? 0) > (largest.netWeightG ?? 0) ? current : largest,
+  );
+}
+
+/**
  * Recherche produit.
  *
  * La normalisation — minuscules, accents — est faite par la fonction SQL, au

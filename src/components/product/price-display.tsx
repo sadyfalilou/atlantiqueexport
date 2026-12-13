@@ -10,19 +10,23 @@ export function PriceDisplay({
   locale,
   fromLabel,
   showFrom = false,
+  unitVariant,
 }: {
   variant: ProductVariant;
   locale: Locale;
   fromLabel: string;
   showFrom?: boolean;
+  /** Format dont le prix au kilo est affiché, s'il diffère de `variant`. */
+  unitVariant?: ProductVariant;
 }) {
   const hasDeal =
     variant.compareAtPriceCents != null &&
     variant.compareAtPriceCents > variant.retailPriceCents;
 
-  const unitPrice = variant.isVariableWeight
-    ? `${formatPrice(variant.pricePerKgCents ?? 0, locale)}/kg`
-    : formatUnitPrice(variant.retailPriceCents, variant.netWeightG, locale);
+  const perKg = unitVariant ?? variant;
+  const unitPrice = perKg.isVariableWeight
+    ? `${formatPrice(perKg.pricePerKgCents ?? 0, locale)}/kg`
+    : formatUnitPrice(perKg.retailPriceCents, perKg.netWeightG, locale);
 
   return (
     <div>

@@ -4,7 +4,7 @@ import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { ProductImage } from "@/components/shared/product-image";
 import { PriceDisplay } from "@/components/product/price-display";
-import { getEntryVariant } from "@/lib/catalog/queries";
+import { getEntryVariant, getReferenceVariant } from "@/lib/catalog/queries";
 import type { Locale, Product, StockStatus, TemperatureClass } from "@/lib/types";
 
 const temperatureVariant: Record<
@@ -108,6 +108,7 @@ export function ProductCard({
             locale={locale}
             fromLabel={t("product.from")}
             showFrom={hasMultipleVariants}
+            unitVariant={getReferenceVariant(product)}
           />
         </div>
       </div>
