@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getPreorders } from "@/lib/admin/queries";
 import { updatePreorderStatusAction } from "@/app/actions/admin";
+import { DeletePreorderButton } from "@/components/admin/preorder-delete-button";
 import { formatDate } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Précommandes" };
@@ -40,6 +41,7 @@ export default async function AdminPreordersPage() {
                 <th scope="col" className="px-4 py-3 text-right">Qté</th>
                 <th scope="col" className="px-4 py-3">Note</th>
                 <th scope="col" className="px-4 py-3">Statut</th>
+                <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -57,9 +59,11 @@ export default async function AdminPreordersPage() {
                   </td>
                   <td className="px-4 py-3">
                     <span className="block font-semibold text-forest-900">{request.customerName}</span>
-                    <a href={`mailto:${request.email}`} className="block text-forest-800 hover:underline">
-                      {request.email}
-                    </a>
+                    {request.email ? (
+                      <a href={`mailto:${request.email}`} className="block text-forest-800 hover:underline">
+                        {request.email}
+                      </a>
+                    ) : null}
                     {request.phone ? <span className="block text-muted">{request.phone}</span> : null}
                   </td>
                   <td className="tabular px-4 py-3 text-right font-semibold text-forest-900">{request.quantity}</td>
@@ -78,6 +82,9 @@ export default async function AdminPreordersPage() {
                         Enregistrer
                       </button>
                     </form>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <DeletePreorderButton requestId={request.id} />
                   </td>
                 </tr>
               ))}

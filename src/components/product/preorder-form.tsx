@@ -61,12 +61,12 @@ export function PreorderForm({
           <input name="customerName" required minLength={2} maxLength={120} autoComplete="name" className={field} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-semibold text-forest-900">{t("email")}</span>
-          <input name="email" type="email" required maxLength={254} autoComplete="email" className={field} />
+          <span className="font-semibold text-forest-900">{t("phone")}</span>
+          <input name="phone" type="tel" required minLength={7} maxLength={30} autoComplete="tel" className={field} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-semibold text-forest-900">{t("phone")}</span>
-          <input name="phone" type="tel" maxLength={30} autoComplete="tel" className={field} />
+          <span className="font-semibold text-forest-900">{t("email")}</span>
+          <input name="email" type="email" maxLength={254} autoComplete="email" className={field} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-semibold text-forest-900">{t("quantity")}</span>

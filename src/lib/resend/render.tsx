@@ -330,7 +330,7 @@ export async function generateEmailContent(
         variantLabel: string;
         quantity: number;
         customerName: string;
-        email: string;
+        email: string | null;
         phone: string | null;
         note: string | null;
         adminLink: string;

@@ -486,7 +486,7 @@ export async function queueAdminPreorderEmail(requestId: string): Promise<void> 
         variantLabel: variant?.label_fr ?? "",
         quantity: row.quantity as number,
         customerName: row.customer_name as string,
-        email: row.email as string,
+        email: (row.email as string | null) ?? null,
         phone: (row.phone as string | null) ?? null,
         note: (row.note as string | null) ?? null,
         adminLink: `${process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://atlantiqueexport.com"}/admin/precommandes`,

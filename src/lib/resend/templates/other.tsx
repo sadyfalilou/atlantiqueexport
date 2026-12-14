@@ -555,7 +555,7 @@ interface AdminPreorderEmailProps {
   variantLabel: string;
   quantity: number;
   customerName: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   note: string | null;
   adminLink: string;
@@ -583,7 +583,7 @@ export function AdminPreorderEmail({
         <Text bold bottom={4}>{productName} · {variantLabel}</Text>
         <Text bottom={4}>Quantité : {quantity}</Text>
         <Text bottom={4}>{customerName}</Text>
-        <Text bottom={4}>{email}</Text>
+        {email ? <Text bottom={4}>{email}</Text> : null}
         {phone ? <Text bottom={0}>{phone}</Text> : null}
       </Panel>
       {note ? (

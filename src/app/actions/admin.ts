@@ -256,6 +256,29 @@ export async function updatePreorderStatusAction(formData: FormData): Promise<vo
   revalidatePath("/admin/precommandes");
 }
 
+/**
+ * Supprime définitivement une demande de précommande. Irréversible : l'interface
+ * demande une confirmation avant d'appeler cette action.
+ */
+export async function deletePreorderAction(formData: FormData): Promise<void> {
+  const member = await getStaffMember();
+  if (!member || !hasRole(member, "super_admin", "manager")) return;
+
+  const requestId = formData.get("requestId");
+  if (typeof requestId !== "string" || !z.uuid().safeParse(requestId).success) return;
+
+  const supabase = createAdminClient();
+  const { error } = await supabase.from("preorder_requests").delete().eq("id", requestId);
+  if (error) {
+    console.error("Suppression de la précommande refusée :", error);
+    return;
+  }
+
+  // Le journal garde l'identifiant de la demande, jamais les coordonnées du client.
+  await logAdminAction(member.userId, "preorder.delete", "preorder_requests", requestId, {});
+  revalidatePath("/admin/precommandes");
+}
+
 export async function updateOrderStatusAction(formData: FormData): Promise<void> {
   const member = await getStaffMember();
   if (!member || !hasRole(member, "super_admin", "manager", "picker", "driver")) return;

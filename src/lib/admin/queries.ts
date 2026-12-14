@@ -1159,7 +1159,7 @@ export interface AdminPreorder {
   productSlug: string;
   variantLabel: string;
   customerName: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   quantity: number;
   note: string | null;
@@ -1188,7 +1188,7 @@ export async function getPreorders(): Promise<AdminPreorder[]> {
       productSlug: (product?.slug as string | undefined) ?? "",
       variantLabel: (variant?.label_fr as string | undefined) ?? "",
       customerName: row.customer_name as string,
-      email: row.email as string,
+      email: (row.email as string | null) ?? null,
       phone: (row.phone as string | null) ?? null,
       quantity: row.quantity as number,
       note: (row.note as string | null) ?? null,
