@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { Metadata } from "next";
 import { localizedAlternates, pageRobots } from "@/lib/seo";
 import { notFound } from "next/navigation";
@@ -107,6 +108,19 @@ export default async function RecipePage({
           </h1>
 
           <p className="mt-3 text-lg text-muted">{recipe.description[typedLocale]}</p>
+
+          {recipe.imageUrl ? (
+            <div className="relative mt-6 aspect-[16/10] overflow-hidden rounded-lg bg-cream-100">
+              <Image
+                src={recipe.imageUrl}
+                alt={recipe.title[typedLocale]}
+                fill
+                priority
+                sizes="(max-width: 768px) 100vw, 736px"
+                className="object-cover"
+              />
+            </div>
+          ) : null}
 
           <div className="mt-6 flex flex-wrap items-center gap-6 border-y border-line py-4 text-sm">
             {recipe.prepTimeMinutes > 0 ? (

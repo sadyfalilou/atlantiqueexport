@@ -5,6 +5,7 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { getAdminRecipe } from "@/lib/admin/queries";
 import { getStaffMember, hasRole } from "@/lib/supabase/auth";
 import { RecipeEditor } from "@/components/admin/recipe-editor";
+import { RecipePhotoForm } from "@/components/admin/recipe-photo-form";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,16 @@ export default async function AdminRecipePage({
             Voir sur le site
           </Link>
         ) : null}
+      </div>
+
+      <div className="mt-8 max-w-4xl">
+        <RecipePhotoForm
+          recipeId={recipe.id}
+          slug={recipe.slug}
+          imageUrl={recipe.imageUrl}
+          titleFr={recipe.titleFr}
+          canEdit={canEdit}
+        />
       </div>
 
       <div className="mt-8 max-w-4xl">

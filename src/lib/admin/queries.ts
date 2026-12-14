@@ -1053,6 +1053,7 @@ export interface AdminRecipe {
   ingredientsText: string;
   stepsText: string;
   isPublished: boolean;
+  imageUrl: string | null;
   ingredientCount: number;
   stepCount: number;
 }
@@ -1089,6 +1090,7 @@ function toAdminRecipe(row: Row): AdminRecipe {
     ingredientsText: linesToText(row.ingredients),
     stepsText: linesToText(row.steps),
     isPublished: Boolean(row.is_published),
+    imageUrl: (row.image_url as string | null) ?? null,
     ingredientCount: ingredients.length,
     stepCount: steps.length,
   };

@@ -2593,6 +2593,119 @@ export async function uploadProductPhotosAction(
 }
 
 
+/** Chemin d'un objet dans le bucket `recettes`, déduit de son URL publique. */
+function recipeImagePath(url: string | null): string | null {
+  if (!url) return null;
+  const marker = "/storage/v1/object/public/recettes/";
+  const index = url.indexOf(marker);
+  return index === -1 ? null : decodeURIComponent(url.slice(index + marker.length));
+}
+
+/**
+ * Remplace la photo d'une recette. Une seule photo par recette : la nouvelle
+ * remplace l'ancienne, qui est retirée du stockage pour ne pas laisser de
+ * fichier orphelin.
+ */
+export async function uploadRecipeImageAction(
+  _previous: PhotoState,
+  formData: FormData,
+): Promise<PhotoState> {
+  const member = await getStaffMember();
+  if (!member || !hasRole(member, "super_admin", "manager")) {
+    return { status: "error", message: "Vous n'avez pas les droits nécessaires." };
+  }
+
+  const recipeId = formData.get("recipeId");
+  const slug = String(formData.get("slug") ?? "");
+  if (typeof recipeId !== "string" || !z.uuid().safeParse(recipeId).success) {
+    return { status: "error", message: "Recette inconnue." };
+  }
+
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) {
+    return { status: "error", message: "Choisissez une image." };
+  }
+  if (!IMAGE_TYPES.includes(file.type)) {
+    return { status: "error", message: "Format refusé. Utilisez JPEG, PNG, WebP ou AVIF." };
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return { status: "error", message: `Image trop lourde (${(file.size / 1024 / 1024).toFixed(1)} Mo, 5 Mo au maximum).` };
+  }
+
+  const supabase = createAdminClient();
+  const { data: recipe } = await supabase
+    .from("recipes")
+    .select("image_url")
+    .eq("id", recipeId)
+    .limit(1)
+    .maybeSingle();
+  if (!recipe) return { status: "error", message: "Recette introuvable." };
+
+  const extension = file.type.split("/")[1].replace("jpeg", "jpg");
+  const storagePath = `${recipeId}/${randomUUID()}.${extension}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("recettes")
+    .upload(storagePath, file, { contentType: file.type, upsert: false });
+  if (uploadError) {
+    console.error("Téléversement de photo de recette refusé :", uploadError);
+    return { status: "error", message: "Le téléversement a échoué. Réessayez." };
+  }
+
+  const publicUrl = supabase.storage.from("recettes").getPublicUrl(storagePath).data.publicUrl;
+  const { error: updateError } = await supabase
+    .from("recipes")
+    .update({ image_url: publicUrl })
+    .eq("id", recipeId);
+  if (updateError) {
+    await supabase.storage.from("recettes").remove([storagePath]);
+    console.error("Enregistrement de la photo de recette refusé :", updateError);
+    return { status: "error", message: "L'enregistrement a échoué. Réessayez." };
+  }
+
+  const previousPath = recipeImagePath(recipe.image_url as string | null);
+  if (previousPath) await supabase.storage.from("recettes").remove([previousPath]);
+
+  await logAdminAction(member.userId, "recipe.image.replace", "recipes", recipeId, {});
+  revalidatePath(`/admin/recettes/${slug}`);
+  revalidatePath("/recettes", "layout");
+  revalidatePath("/", "layout");
+  return { status: "saved", message: "Photo enregistrée." };
+}
+
+/** Retire la photo d'une recette. La recette reste, sans image. */
+export async function removeRecipeImageAction(formData: FormData): Promise<void> {
+  const member = await getStaffMember();
+  if (!member || !hasRole(member, "super_admin", "manager")) return;
+
+  const recipeId = formData.get("recipeId");
+  const slug = String(formData.get("slug") ?? "");
+  if (typeof recipeId !== "string" || !z.uuid().safeParse(recipeId).success) return;
+
+  const supabase = createAdminClient();
+  const { data: recipe } = await supabase
+    .from("recipes")
+    .select("image_url")
+    .eq("id", recipeId)
+    .limit(1)
+    .maybeSingle();
+  if (!recipe) return;
+
+  const { error } = await supabase.from("recipes").update({ image_url: null }).eq("id", recipeId);
+  if (error) {
+    console.error("Retrait de la photo de recette refusé :", error);
+    return;
+  }
+
+  const previousPath = recipeImagePath(recipe.image_url as string | null);
+  if (previousPath) await supabase.storage.from("recettes").remove([previousPath]);
+
+  await logAdminAction(member.userId, "recipe.image.remove", "recipes", recipeId, {});
+  revalidatePath(`/admin/recettes/${slug}`);
+  revalidatePath("/recettes", "layout");
+  revalidatePath("/", "layout");
+}
+
 export async function deleteProductPhotoAction(formData: FormData): Promise<void> {
   const member = await getStaffMember();
   if (!member || !hasRole(member, "super_admin", "manager")) return;

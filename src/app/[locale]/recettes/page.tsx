@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { Metadata } from "next";
 import { localizedAlternates } from "@/lib/seo";
 import { notFound } from "next/navigation";
@@ -63,13 +64,23 @@ export default async function RecipesPage({
               return (
                 <li key={recipe.id}>
                   <article className="group flex h-full flex-col overflow-hidden rounded-lg border border-line bg-surface transition-shadow hover:shadow-md">
-                    <div className="flex aspect-[16/10] items-center justify-center bg-cream-100">
-                      <span
-                        aria-hidden="true"
-                        className="font-display text-4xl font-semibold text-forest-800/20"
-                      >
-                        {recipe.title[typedLocale].charAt(0)}
-                      </span>
+                    <div className="relative flex aspect-[16/10] items-center justify-center bg-cream-100">
+                      {recipe.imageUrl ? (
+                        <Image
+                          src={recipe.imageUrl}
+                          alt={recipe.title[typedLocale]}
+                          fill
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="font-display text-4xl font-semibold text-forest-800/20"
+                        >
+                          {recipe.title[typedLocale].charAt(0)}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-1 flex-col p-4">
