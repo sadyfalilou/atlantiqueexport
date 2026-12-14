@@ -2342,7 +2342,9 @@ export async function saveRecipeAction(
       description_en: input.descriptionEn || null,
       prep_time_minutes: parseCount(input.prepTime),
       cook_time_minutes: parseCount(input.cookTime),
-      servings: parseCount(input.servings),
+      // La base n'accepte que NULL ou un nombre strictement positif : « 0 »,
+      // c'est « pas de portions indiquées ».
+      servings: parseCount(input.servings) > 0 ? parseCount(input.servings) : null,
       ingredients,
       steps,
       is_published: wantsPublished,

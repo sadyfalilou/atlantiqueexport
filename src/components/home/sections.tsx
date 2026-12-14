@@ -109,8 +109,12 @@ export async function RecipesSection({ locale }: { locale: Locale }) {
                       })}
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Users aria-hidden="true" className="size-3.5" />
-                      {t("servings", { count: recipe.servings })}
+                      {recipe.servings > 0 ? (
+                        <>
+                          <Users aria-hidden="true" className="size-3.5" />
+                          {t("servings", { count: recipe.servings })}
+                        </>
+                      ) : null}
                     </span>
                   </div>
                 </div>

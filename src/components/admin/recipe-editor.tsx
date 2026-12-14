@@ -117,7 +117,7 @@ export function RecipeEditor({ recipe }: { recipe: AdminRecipe }) {
             id="servings"
             name="servings"
             inputMode="numeric"
-            defaultValue={String(recipe.servings)}
+            defaultValue={recipe.servings > 0 ? String(recipe.servings) : ""}
             className={field}
           />
         </div>
