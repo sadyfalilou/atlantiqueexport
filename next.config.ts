@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
     // à 5 Mo chacune dans l'action ; cinq d'un coup, cela fait 25 Mo.
     serverActions: {
       bodySizeLimit: "25mb",
+      // Le site répond sous deux noms (avec et sans « www »). Next compare
+      // l'en-tête d'origine à l'hôte transmis par le proxy et rejette tout
+      // formulaire dont les deux diffèrent : sans ces deux domaines, panier,
+      // commande, précommande et connexion échouent sur l'une des adresses.
+      allowedOrigins: ["atlantiqueexport.com", "www.atlantiqueexport.com"],
     },
   },
   images: {

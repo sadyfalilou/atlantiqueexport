@@ -363,6 +363,18 @@ export async function queuePaymentConfirmedEmail(orderId: string): Promise<void>
   }
 }
 
+/**
+ * Destinataire des alertes internes : `NOTIFICATION_COMMANDES_EMAIL`, à défaut
+ * l'adresse de réponse configurée (la même que pour les courriels clients).
+ */
+function alertRecipient(): string | null {
+  const value =
+    process.env.NOTIFICATION_COMMANDES_EMAIL?.trim() ||
+    process.env.RESEND_REPLY_TO_EMAIL?.trim() ||
+    "";
+  return value || null;
+}
+
 const FULFILLMENT_LABELS: Record<string, string> = {
   pickup: "Ramassage",
   local_delivery: "Livraison locale",
@@ -375,9 +387,9 @@ const FULFILLMENT_LABELS: Record<string, string> = {
  * une erreur ici ne doit jamais faire échouer une commande déjà enregistrée.
  */
 export async function queueAdminNewOrderEmail(orderNumber: string): Promise<void> {
-  const recipient = process.env.NOTIFICATION_COMMANDES_EMAIL?.trim();
+  const recipient = alertRecipient();
   if (!recipient) {
-    console.warn("NOTIFICATION_COMMANDES_EMAIL absente : alerte de commande non envoyée.");
+    console.warn("Aucune adresse d'alerte (NOTIFICATION_COMMANDES_EMAIL ni RESEND_REPLY_TO_EMAIL) : alerte de commande non envoyée.");
     return;
   }
 
@@ -439,9 +451,9 @@ export async function queueAdminNewOrderEmail(orderNumber: string): Promise<void
  * échouer la demande déjà enregistrée.
  */
 export async function queueAdminPreorderEmail(requestId: string): Promise<void> {
-  const recipient = process.env.NOTIFICATION_COMMANDES_EMAIL?.trim();
+  const recipient = alertRecipient();
   if (!recipient) {
-    console.warn("NOTIFICATION_COMMANDES_EMAIL absente : alerte de précommande non envoyée.");
+    console.warn("Aucune adresse d'alerte (NOTIFICATION_COMMANDES_EMAIL ni RESEND_REPLY_TO_EMAIL) : alerte de précommande non envoyée.");
     return;
   }
 
