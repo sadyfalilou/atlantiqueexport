@@ -494,3 +494,58 @@ export function StaffInviteEmail({
     </EmailLayout>
   );
 }
+
+interface AdminNewOrderEmailProps {
+  orderNumber: string;
+  customerName: string | null;
+  email: string;
+  phone: string | null;
+  fulfillmentLabel: string;
+  total: string;
+  items: Array<{ name: string; quantity: number; total: string }>;
+  notes: string | null;
+  adminLink: string;
+}
+
+/** Alerte interne : une commande vient d'être passée. Toujours en français. */
+export function AdminNewOrderEmail({
+  orderNumber,
+  customerName,
+  email,
+  phone,
+  fulfillmentLabel,
+  total,
+  items,
+  notes,
+  adminLink,
+}: AdminNewOrderEmailProps) {
+  return (
+    <EmailLayout
+      title={`Nouvelle commande ${orderNumber}`}
+      preview={`${customerName ?? email} · ${total} · ${fulfillmentLabel}`}
+      locale="fr"
+    >
+      <Text>Une nouvelle commande vient d&apos;être passée sur la boutique.</Text>
+      <Panel>
+        <Text bold bottom={4}>{orderNumber} · {total}</Text>
+        <Text bottom={4}>{customerName ?? "Nom non renseigné"}</Text>
+        <Text bottom={4}>{email}</Text>
+        {phone ? <Text bottom={4}>{phone}</Text> : null}
+        <Text bottom={0}>Réception : {fulfillmentLabel}</Text>
+      </Panel>
+      <Heading>Contenu</Heading>
+      {items.map((item) => (
+        <Text key={`${item.name}-${item.quantity}`} bottom={6}>
+          {item.quantity} × {item.name} — {item.total}
+        </Text>
+      ))}
+      {notes ? (
+        <>
+          <Heading>Instructions particulières</Heading>
+          <Text>{notes}</Text>
+        </>
+      ) : null}
+      <Button href={adminLink}>Ouvrir la commande</Button>
+    </EmailLayout>
+  );
+}

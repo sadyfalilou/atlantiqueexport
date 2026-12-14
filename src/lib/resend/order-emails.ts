@@ -362,3 +362,73 @@ export async function queuePaymentConfirmedEmail(orderId: string): Promise<void>
     console.error("Mise en queue du courriel de paiement échouée :", err);
   }
 }
+
+const FULFILLMENT_LABELS: Record<string, string> = {
+  pickup: "Ramassage",
+  local_delivery: "Livraison locale",
+  shipping: "Expédition",
+};
+
+/**
+ * Alerte interne : une commande vient d'être passée. Destinataire lu dans
+ * `NOTIFICATION_COMMANDES_EMAIL`. Sans cette variable, rien n'est envoyé — et
+ * une erreur ici ne doit jamais faire échouer une commande déjà enregistrée.
+ */
+export async function queueAdminNewOrderEmail(orderNumber: string): Promise<void> {
+  const recipient = process.env.NOTIFICATION_COMMANDES_EMAIL?.trim();
+  if (!recipient) {
+    console.warn("NOTIFICATION_COMMANDES_EMAIL absente : alerte de commande non envoyée.");
+    return;
+  }
+
+  try {
+    const db = createAdminClient();
+    const { data, error } = await db
+      .from("orders")
+      .select(
+        `email, phone, customer_name, fulfillment_method, delivery_notes, total_cents,
+         items:order_items(product_name_snapshot, unit_label_snapshot, quantity, line_total_cents)`,
+      )
+      .eq("order_number", orderNumber)
+      .limit(1);
+
+    const order = data?.[0];
+    if (error || !order) {
+      console.error("Alerte de commande : commande introuvable", orderNumber, error);
+      return;
+    }
+
+    const rows = (order.items ?? []) as Array<{
+      product_name_snapshot: string;
+      unit_label_snapshot: string;
+      quantity: number;
+      line_total_cents: number;
+    }>;
+
+    await queueEmail({
+      type: "admin_new_order",
+      recipientEmail: recipient,
+      locale: "fr",
+      data: {
+        orderNumber,
+        customerName: (order.customer_name as string | null) ?? null,
+        email: order.email as string,
+        phone: (order.phone as string | null) ?? null,
+        fulfillmentLabel:
+          FULFILLMENT_LABELS[order.fulfillment_method as string] ?? (order.fulfillment_method as string),
+        total: money(order.total_cents as number, "fr"),
+        items: rows.map((row) => ({
+          name: row.unit_label_snapshot
+            ? `${row.product_name_snapshot} — ${row.unit_label_snapshot}`
+            : row.product_name_snapshot,
+          quantity: row.quantity,
+          total: money(row.line_total_cents, "fr"),
+        })),
+        notes: (order.delivery_notes as string | null) ?? null,
+        adminLink: `${process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://atlantiqueexport.com"}/admin/commandes/${orderNumber}`,
+      },
+    });
+  } catch (err) {
+    console.error("Alerte de commande non envoyée :", err);
+  }
+}

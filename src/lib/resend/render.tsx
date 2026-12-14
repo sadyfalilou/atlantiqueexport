@@ -16,6 +16,7 @@ import {
   BackInStockEmail,
   PasswordResetEmail,
   StaffInviteEmail,
+  AdminNewOrderEmail,
 } from "./templates/other";
 
 export type EmailType =
@@ -32,7 +33,8 @@ export type EmailType =
   | "arrival_available"
   | "back_in_stock"
   | "password_reset"
-  | "staff_invite";
+  | "staff_invite"
+  | "admin_new_order";
 
 /**
  * Génère le contenu HTML d'un email à partir de son type et ses données.
@@ -300,6 +302,23 @@ export async function generateEmailContent(
         />
       );
       subject = t.subject;
+      break;
+    }
+
+    case "admin_new_order": {
+      const d = data as {
+        orderNumber: string;
+        customerName: string | null;
+        email: string;
+        phone: string | null;
+        fulfillmentLabel: string;
+        total: string;
+        items: Array<{ name: string; quantity: number; total: string }>;
+        notes: string | null;
+        adminLink: string;
+      };
+      component = <AdminNewOrderEmail {...d} />;
+      subject = `Nouvelle commande ${d.orderNumber}`;
       break;
     }
 

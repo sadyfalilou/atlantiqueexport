@@ -10,7 +10,7 @@ import {
   placeOrder,
 } from "@/lib/checkout/checkout";
 import { isKnownRegion } from "@/lib/regions";
-import { queueOrderPlacedEmails } from "@/lib/resend/order-emails";
+import { queueAdminNewOrderEmail, queueOrderPlacedEmails } from "@/lib/resend/order-emails";
 import { getCurrentCustomer } from "@/lib/supabase/account";
 
 /**
@@ -148,6 +148,7 @@ export async function placeOrderAction(
   // Le virement Interac est pour l'instant le seul moyen de paiement, y
   // compris pour un ramassage — Stripe est reporté en phase 2.
   await queueOrderPlacedEmails(result.orderNumber, input.fullName);
+  await queueAdminNewOrderEmail(result.orderNumber);
 
   redirect({
     href: `/commande/${result.orderNumber}`,
