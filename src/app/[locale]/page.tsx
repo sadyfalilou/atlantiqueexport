@@ -27,6 +27,7 @@ import {
   getSiteSettings,
 } from "@/lib/catalog/queries";
 import { routing } from "@/i18n/routing";
+import { SHOW_BRANDS } from "@/lib/features";
 import type { Locale } from "@/lib/types";
 
 /**
@@ -170,7 +171,7 @@ export default async function HomePage({
 
       <ShipmentHighlight locale={typedLocale} />
 
-      <BrandsSection locale={typedLocale} />
+      {SHOW_BRANDS ? <BrandsSection locale={typedLocale} /> : null}
 
       <RecipesSection locale={typedLocale} />
 

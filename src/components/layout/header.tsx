@@ -8,6 +8,7 @@ import { MegaMenu } from "@/components/layout/mega-menu";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { getMegaMenuCategories } from "@/lib/catalog/queries";
+import { SHOW_BRANDS } from "@/lib/features";
 import type { Locale } from "@/lib/types";
 
 export async function Header({ locale }: { locale: Locale }) {
@@ -18,7 +19,7 @@ export async function Header({ locale }: { locale: Locale }) {
     { href: "/nouveautes", label: t("nav.new") },
     { href: "/arrivages", label: t("nav.shipments") },
     { href: "/recettes", label: t("nav.recipes") },
-    { href: "/marques", label: t("nav.brands") },
+    ...(SHOW_BRANDS ? [{ href: "/marques", label: t("nav.brands") }] : []),
     { href: "/a-propos", label: t("nav.about") },
     { href: "/contact", label: t("nav.contact") },
   ];
