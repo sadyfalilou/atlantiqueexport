@@ -432,3 +432,55 @@ export async function queueAdminNewOrderEmail(orderNumber: string): Promise<void
     console.error("Alerte de commande non envoyée :", err);
   }
 }
+
+/**
+ * Alerte interne : une demande de précommande. Même destinataire que les
+ * commandes (`NOTIFICATION_COMMANDES_EMAIL`). Une erreur ici ne fait jamais
+ * échouer la demande déjà enregistrée.
+ */
+export async function queueAdminPreorderEmail(requestId: string): Promise<void> {
+  const recipient = process.env.NOTIFICATION_COMMANDES_EMAIL?.trim();
+  if (!recipient) {
+    console.warn("NOTIFICATION_COMMANDES_EMAIL absente : alerte de précommande non envoyée.");
+    return;
+  }
+
+  try {
+    const db = createAdminClient();
+    const { data, error } = await db
+      .from("preorder_requests")
+      .select(
+        `customer_name, email, phone, quantity, note,
+         product:products(name_fr), variant:product_variants(label_fr)`,
+      )
+      .eq("id", requestId)
+      .limit(1);
+
+    const row = data?.[0] as Record<string, unknown> | undefined;
+    if (error || !row) {
+      console.error("Alerte de précommande : demande introuvable", requestId, error);
+      return;
+    }
+
+    const product = row.product as { name_fr: string } | null;
+    const variant = row.variant as { label_fr: string } | null;
+
+    await queueEmail({
+      type: "admin_preorder",
+      recipientEmail: recipient,
+      locale: "fr",
+      data: {
+        productName: product?.name_fr ?? "Produit",
+        variantLabel: variant?.label_fr ?? "",
+        quantity: row.quantity as number,
+        customerName: row.customer_name as string,
+        email: row.email as string,
+        phone: (row.phone as string | null) ?? null,
+        note: (row.note as string | null) ?? null,
+        adminLink: `${process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://atlantiqueexport.com"}/admin/precommandes`,
+      },
+    });
+  } catch (err) {
+    console.error("Alerte de précommande non envoyée :", err);
+  }
+}

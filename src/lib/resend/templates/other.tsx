@@ -549,3 +549,50 @@ export function AdminNewOrderEmail({
     </EmailLayout>
   );
 }
+
+interface AdminPreorderEmailProps {
+  productName: string;
+  variantLabel: string;
+  quantity: number;
+  customerName: string;
+  email: string;
+  phone: string | null;
+  note: string | null;
+  adminLink: string;
+}
+
+/** Alerte interne : une demande de précommande. Toujours en français. */
+export function AdminPreorderEmail({
+  productName,
+  variantLabel,
+  quantity,
+  customerName,
+  email,
+  phone,
+  note,
+  adminLink,
+}: AdminPreorderEmailProps) {
+  return (
+    <EmailLayout
+      title={`Nouvelle précommande : ${productName}`}
+      preview={`${customerName} · ${quantity} × ${variantLabel}`}
+      locale="fr"
+    >
+      <Text>Une demande de précommande vient d&apos;être envoyée depuis le site.</Text>
+      <Panel>
+        <Text bold bottom={4}>{productName} · {variantLabel}</Text>
+        <Text bottom={4}>Quantité : {quantity}</Text>
+        <Text bottom={4}>{customerName}</Text>
+        <Text bottom={4}>{email}</Text>
+        {phone ? <Text bottom={0}>{phone}</Text> : null}
+      </Panel>
+      {note ? (
+        <>
+          <Heading>Note du client</Heading>
+          <Text>{note}</Text>
+        </>
+      ) : null}
+      <Button href={adminLink}>Voir les précommandes</Button>
+    </EmailLayout>
+  );
+}

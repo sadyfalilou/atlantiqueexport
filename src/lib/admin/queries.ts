@@ -325,6 +325,7 @@ export interface AdminProduct {
     brandId: string | null;
     originCountry: string;
     temperatureClass: string;
+    availabilityStatus: string;
     allergens: string[];
     isFeatured: boolean;
     isNew: boolean;
@@ -403,6 +404,7 @@ function toAdminProduct(row: Row): AdminProduct {
       brandId: (row.brand_id as string | null) ?? null,
       originCountry: (row.origin_country as string | null) ?? "",
       temperatureClass: (row.temperature_class as string | null) ?? "ambient",
+      availabilityStatus: (row.availability_status as string | null) ?? "in_stock",
       allergens: (row.allergens as string[] | null) ?? [],
       isFeatured: Boolean(row.is_featured),
       isNew: Boolean(row.is_new),
@@ -1149,4 +1151,49 @@ export async function getStaffDirectory(): Promise<StaffEntry[]> {
   );
 
   return entries.sort((a, b) => a.email.localeCompare(b.email, "fr"));
+}
+
+export interface AdminPreorder {
+  id: string;
+  productName: string;
+  productSlug: string;
+  variantLabel: string;
+  customerName: string;
+  email: string;
+  phone: string | null;
+  quantity: number;
+  note: string | null;
+  status: string;
+  createdAt: string;
+}
+
+/** Demandes de précommande, les plus récentes d'abord. */
+export async function getPreorders(): Promise<AdminPreorder[]> {
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("preorder_requests")
+    .select(
+      `id, customer_name, email, phone, quantity, note, status, created_at,
+       product:products(name_fr, slug), variant:product_variants(label_fr)`,
+    )
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  return ((data ?? []) as Row[]).map((row) => {
+    const product = row.product as Row | null;
+    const variant = row.variant as Row | null;
+    return {
+      id: row.id as string,
+      productName: (product?.name_fr as string | undefined) ?? "Produit",
+      productSlug: (product?.slug as string | undefined) ?? "",
+      variantLabel: (variant?.label_fr as string | undefined) ?? "",
+      customerName: row.customer_name as string,
+      email: row.email as string,
+      phone: (row.phone as string | null) ?? null,
+      quantity: row.quantity as number,
+      note: (row.note as string | null) ?? null,
+      status: row.status as string,
+      createdAt: row.created_at as string,
+    };
+  });
 }

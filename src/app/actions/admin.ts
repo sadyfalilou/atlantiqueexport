@@ -228,6 +228,34 @@ export async function updateOrderCustomerAction(
   return { status: "saved", message: "Client mis à jour." };
 }
 
+const PREORDER_STATUSES = ["new", "contacted", "closed"] as const;
+
+/** Fait avancer une demande de précommande : nouvelle, contactée, close. */
+export async function updatePreorderStatusAction(formData: FormData): Promise<void> {
+  const member = await getStaffMember();
+  if (!member || !hasRole(member, "super_admin", "manager")) return;
+
+  const parsed = z
+    .object({ requestId: z.uuid(), status: z.enum(PREORDER_STATUSES) })
+    .safeParse({ requestId: formData.get("requestId"), status: formData.get("status") });
+  if (!parsed.success) return;
+
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("preorder_requests")
+    .update({ status: parsed.data.status })
+    .eq("id", parsed.data.requestId);
+  if (error) {
+    console.error("Mise à jour de la précommande refusée :", error);
+    return;
+  }
+
+  await logAdminAction(member.userId, "preorder.status", "preorder_requests", parsed.data.requestId, {
+    status: parsed.data.status,
+  });
+  revalidatePath("/admin/precommandes");
+}
+
 export async function updateOrderStatusAction(formData: FormData): Promise<void> {
   const member = await getStaffMember();
   if (!member || !hasRole(member, "super_admin", "manager", "picker", "driver")) return;
@@ -1639,6 +1667,11 @@ const editProduct = z.object({
   brandId: z.uuid().optional().or(z.literal("")),
   originCountry: z.string().trim().max(80).optional(),
   temperatureClass: z.enum(["ambient", "fresh", "refrigerated", "frozen"]),
+  // Libellé affiché sur le site (« En arrivage », « Épuisé »…). Il ne change
+  // pas le stock : la vente au panier dépend toujours des quantités réelles.
+  availabilityStatus: z
+    .enum(["in_stock", "low_stock", "out_of_stock", "coming_soon", "preorder", "incoming"])
+    .optional(),
   allergens: z.string().trim().max(400).optional(),
 });
 
@@ -1693,6 +1726,7 @@ export async function updateProductAction(
       brand_id: input.brandId || null,
       origin_country: input.originCountry || null,
       temperature_class: input.temperatureClass,
+      ...(input.availabilityStatus ? { availability_status: input.availabilityStatus } : {}),
       allergens,
       is_featured: formData.get("isFeatured") === "on",
       is_new: formData.get("isNew") === "on",

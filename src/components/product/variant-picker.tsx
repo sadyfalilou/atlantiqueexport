@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AddToCartForm } from "@/components/cart/add-to-cart-form";
+import { PreorderForm } from "@/components/product/preorder-form";
 import { formatPrice, formatUnitPrice } from "@/lib/utils";
 import type { Locale, ProductVariant } from "@/lib/types";
 
@@ -15,11 +16,16 @@ import type { Locale, ProductVariant } from "@/lib/types";
  * formulaire d'ajout acceptera.
  */
 export function VariantPicker({
+  productId,
   variants,
   locale,
+  preorderable = false,
 }: {
+  productId: string;
   variants: ProductVariant[];
   locale: Locale;
+  /** Produit en arrivage ou en précommande : pas de prix, demande à la place du panier. */
+  preorderable?: boolean;
 }) {
   const t = useTranslations("product");
   const [selectedId, setSelectedId] = useState(variants[0]?.id);
@@ -27,9 +33,15 @@ export function VariantPicker({
   const selected = variants.find((v) => v.id === selectedId) ?? variants[0];
   if (!selected) return null;
 
-  const unitPrice = selected.isVariableWeight
-    ? `${formatPrice(selected.pricePerKgCents ?? 0, locale)}/kg`
-    : formatUnitPrice(selected.retailPriceCents, selected.netWeightG, locale);
+  // Sans prix fixé (ou produit en arrivage), pas de prix au kilo non plus.
+  const priceHidden = preorderable || selected.retailPriceCents <= 0;
+  const unitPrice = (() => {
+    if (priceHidden) return null;
+    if (selected.isVariableWeight) {
+      return `${formatPrice(selected.pricePerKgCents ?? 0, locale)}/kg`;
+    }
+    return formatUnitPrice(selected.retailPriceCents, selected.netWeightG, locale);
+  })();
 
   const hasDeal =
     selected.compareAtPriceCents != null &&
@@ -68,9 +80,15 @@ export function VariantPicker({
       )}
 
       <div className="mt-6 flex flex-wrap items-baseline gap-3">
-        <span className="tabular font-display text-[2rem] font-semibold text-forest-900">
-          {formatPrice(selected.retailPriceCents, locale)}
-        </span>
+        {!priceHidden ? (
+          <span className="tabular font-display text-[2rem] font-semibold text-forest-900">
+            {formatPrice(selected.retailPriceCents, locale)}
+          </span>
+        ) : (
+          <span className="font-display text-[1.5rem] font-semibold text-forest-800">
+            {t("priceComing")}
+          </span>
+        )}
         {hasDeal ? (
           <span className="tabular text-lg text-muted line-through">
             {formatPrice(selected.compareAtPriceCents ?? 0, locale)}
@@ -94,11 +112,15 @@ export function VariantPicker({
 
       {/* La quantité maximale suit le format choisi : chaque variante a son
           propre stock. */}
-      <AddToCartForm
-        key={selected.id}
-        variantId={selected.id}
-        maxQuantity={selected.availableQuantity ?? 0}
-      />
+      {preorderable ? (
+        <PreorderForm key={selected.id} productId={productId} variantId={selected.id} locale={locale} />
+      ) : (
+        <AddToCartForm
+          key={selected.id}
+          variantId={selected.id}
+          maxQuantity={selected.availableQuantity ?? 0}
+        />
+      )}
     </div>
   );
 }

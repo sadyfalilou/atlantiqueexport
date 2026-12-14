@@ -117,6 +117,7 @@
     "reserve": "Reserve",
     "notifyMe": "Notify me",
     "from": "From",
+    "priceComing": "Price to come",
     "photoNumber": "Photo {number} of {total}",
     "photoList": "Product photos",
     "seeAll": "See all",
@@ -424,6 +425,23 @@
     "submit": "Reserve my quantity",
     "submitting": "One moment…",
     "deposit": "Indicative deposit: {amount}",
-    "noDeposit": "No payment now: we will write to you on arrival to finalise."
+    "noDeposit": "No payment now: we will write to you on arrival to finalise.",
+    "productsTitle": "Products on the way",
+    "productsSubtitle": "These products are arriving soon. Leave your details to pre-order, with no payment now."
+  },
+  "preorder": {
+    "title": "Pre-order",
+    "intro": "The price and arrival date will be announced soon. Leave your details: we will contact you as soon as they are set. No payment is requested now.",
+    "name": "Full name",
+    "email": "Email",
+    "phone": "Phone (optional)",
+    "quantity": "Quantity",
+    "note": "Note (optional)",
+    "submit": "Send my request",
+    "sending": "Sending…",
+    "saved": "Thank you! Your request is saved. We will contact you as soon as the price is set.",
+    "invalid": "Please check the form fields.",
+    "unavailable": "This product no longer accepts pre-orders.",
+    "failed": "Sending failed. Please try again."
   }
 }

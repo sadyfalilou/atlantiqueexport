@@ -198,6 +198,29 @@ export function ProductEditForm({
           </p>
         </div>
         <div className="flex flex-col gap-1.5">
+          <label className={labelClass} htmlFor="availabilityStatus">
+            Libellé sur le site
+          </label>
+          <select
+            id="availabilityStatus"
+            name="availabilityStatus"
+            className={input}
+            defaultValue={f.availabilityStatus}
+          >
+            <option value="in_stock">En stock</option>
+            <option value="low_stock">Stock limité</option>
+            <option value="out_of_stock">Épuisé</option>
+            <option value="coming_soon">Bientôt disponible</option>
+            <option value="incoming">En arrivage (prix à venir)</option>
+            <option value="preorder">En précommande</option>
+          </select>
+          <p className={hint}>
+            Le libellé s&apos;affiche sur la fiche et la carte. « En arrivage » et
+            « En précommande » affichent « Prix à venir » et ouvrent le formulaire de
+            précommande. Le stock réel reste ce qui permet d&apos;acheter au panier.
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
           <label className={labelClass} htmlFor="originCountry">
             Origine
           </label>

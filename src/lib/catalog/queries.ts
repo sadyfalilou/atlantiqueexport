@@ -333,6 +333,21 @@ export async function getFeaturedProducts(limit = 8): Promise<Product[]> {
   return rows.map(toProduct);
 }
 
+/** Produits annoncés en arrivage ou en précommande, en ligne seulement. */
+export async function getPreorderableProducts(limit = 24): Promise<Product[]> {
+  const supabase = createCatalogClient();
+  const rows = unwrap<Row[]>(
+    await supabase
+      .from("products")
+      .select(PRODUCT_SELECT)
+      .in("availability_status", ["incoming", "preorder"])
+      .not("published_at", "is", null)
+      .order("published_at", { ascending: false })
+      .limit(limit),
+  );
+  return rows.map(toProduct);
+}
+
 export async function getNewProducts(limit = 8): Promise<Product[]> {
   const supabase = createCatalogClient();
   const rows = unwrap<Row[]>(

@@ -8,6 +8,7 @@ import { Container, Section } from "@/components/ui/layout-primitives";
 import { Badge } from "@/components/ui/badge";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { VariantPicker } from "@/components/product/variant-picker";
+import { isPreorderable } from "@/lib/catalog/preorder";
 import {
   getCategoryBySlug,
   getProductBySlug,
@@ -189,7 +190,12 @@ export default async function ProductPage({
             </p>
 
             <div className="mt-8 border-t border-line pt-8">
-              <VariantPicker variants={product.variants} locale={typedLocale} />
+              <VariantPicker
+                productId={product.id}
+                variants={product.variants}
+                locale={typedLocale}
+                preorderable={isPreorderable(product.stockStatus)}
+              />
             </div>
           </div>
         </div>

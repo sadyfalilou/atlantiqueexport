@@ -9,16 +9,34 @@ export function PriceDisplay({
   variant,
   locale,
   fromLabel,
+  comingLabel,
+  hidePrice = false,
   showFrom = false,
   unitVariant,
 }: {
   variant: ProductVariant;
   locale: Locale;
   fromLabel: string;
+  /** Affiché à la place du prix tant qu'il n'est pas fixé (0 $). */
+  comingLabel: string;
+  /** Produit annoncé en arrivage : on ne montre pas de prix, même fixé. */
+  hidePrice?: boolean;
   showFrom?: boolean;
   /** Format dont le prix au kilo est affiché, s'il diffère de `variant`. */
   unitVariant?: ProductVariant;
 }) {
+  // Un prix nul signifie « pas encore fixé » : on ne l'affiche jamais comme
+  // « 0,00 $ », ni son prix au kilo.
+  if (hidePrice || variant.retailPriceCents <= 0) {
+    return (
+      <div>
+        <span className="text-lg font-semibold text-forest-800 lg:text-[1.125rem]">
+          {comingLabel}
+        </span>
+      </div>
+    );
+  }
+
   const hasDeal =
     variant.compareAtPriceCents != null &&
     variant.compareAtPriceCents > variant.retailPriceCents;

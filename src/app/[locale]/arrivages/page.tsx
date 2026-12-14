@@ -8,7 +8,8 @@ import { Container, Section } from "@/components/ui/layout-primitives";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { ReservationForm } from "@/components/shipments/reservation-form";
-import { getOpenShipments } from "@/lib/catalog/queries";
+import { getOpenShipments, getPreorderableProducts } from "@/lib/catalog/queries";
+import { ProductCard } from "@/components/product/product-card";
 import { getCurrentCustomer } from "@/lib/supabase/account";
 import { routing } from "@/i18n/routing";
 import { formatDate, formatPrice } from "@/lib/utils";
@@ -45,9 +46,10 @@ export default async function ShipmentsPage({
   const t = await getTranslations("shipments");
   const tStock = await getTranslations("stock");
 
-  const [shipments, customer] = await Promise.all([
+  const [shipments, customer, incoming] = await Promise.all([
     getOpenShipments(),
     getCurrentCustomer(),
+    getPreorderableProducts(),
   ]);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -60,7 +62,7 @@ export default async function ShipmentsPage({
         </h1>
         <p className="mt-2 max-w-2xl text-muted">{t("subtitle")}</p>
 
-        {shipments.length === 0 ? (
+        {shipments.length === 0 && incoming.length === 0 ? (
           <div className="mt-10">
             <EmptyState
               icon={<Ship className="size-8" />}
@@ -68,7 +70,25 @@ export default async function ShipmentsPage({
               body={t("emptyBody")}
             />
           </div>
-        ) : (
+        ) : null}
+
+        {incoming.length > 0 ? (
+          <section className="mt-10" aria-labelledby="incoming-products">
+            <h2 id="incoming-products" className="font-display text-xl font-semibold text-forest-900">
+              {t("productsTitle")}
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-muted">{t("productsSubtitle")}</p>
+            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {incoming.map((product) => (
+                <li key={product.id}>
+                  <ProductCard product={product} locale={typedLocale} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {shipments.length === 0 ? null : (
           <div className="mt-10 space-y-8">
             {shipments.map((shipment) => {
               const closed =

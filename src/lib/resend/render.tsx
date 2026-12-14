@@ -17,6 +17,7 @@ import {
   PasswordResetEmail,
   StaffInviteEmail,
   AdminNewOrderEmail,
+  AdminPreorderEmail,
 } from "./templates/other";
 
 export type EmailType =
@@ -34,7 +35,8 @@ export type EmailType =
   | "back_in_stock"
   | "password_reset"
   | "staff_invite"
-  | "admin_new_order";
+  | "admin_new_order"
+  | "admin_preorder";
 
 /**
  * Génère le contenu HTML d'un email à partir de son type et ses données.
@@ -319,6 +321,22 @@ export async function generateEmailContent(
       };
       component = <AdminNewOrderEmail {...d} />;
       subject = `Nouvelle commande ${d.orderNumber}`;
+      break;
+    }
+
+    case "admin_preorder": {
+      const d = data as {
+        productName: string;
+        variantLabel: string;
+        quantity: number;
+        customerName: string;
+        email: string;
+        phone: string | null;
+        note: string | null;
+        adminLink: string;
+      };
+      component = <AdminPreorderEmail {...d} />;
+      subject = `Nouvelle précommande : ${d.productName}`;
       break;
     }
 

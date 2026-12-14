@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { ProductImage } from "@/components/shared/product-image";
 import { PriceDisplay } from "@/components/product/price-display";
 import { getEntryVariant, getReferenceVariant } from "@/lib/catalog/queries";
+import { isPreorderable } from "@/lib/catalog/preorder";
 import type { Locale, Product, StockStatus, TemperatureClass } from "@/lib/types";
 
 const temperatureVariant: Record<
@@ -107,6 +108,8 @@ export function ProductCard({
             variant={variant}
             locale={locale}
             fromLabel={t("product.from")}
+            comingLabel={t("product.priceComing")}
+            hidePrice={isPreorderable(product.stockStatus)}
             showFrom={hasMultipleVariants}
             unitVariant={getReferenceVariant(product)}
           />

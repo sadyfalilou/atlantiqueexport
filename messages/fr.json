@@ -117,6 +117,7 @@
     "reserve": "Réserver",
     "notifyMe": "M'avertir du retour",
     "from": "À partir de",
+    "priceComing": "Prix à venir",
     "photoNumber": "Photo {number} sur {total}",
     "photoList": "Photos du produit",
     "seeAll": "Tout voir",
@@ -424,6 +425,23 @@
     "submit": "Réserver ma quantité",
     "submitting": "Un instant…",
     "deposit": "Acompte indicatif : {amount}",
-    "noDeposit": "Aucun paiement maintenant : nous vous écrirons à l’arrivée pour finaliser."
+    "noDeposit": "Aucun paiement maintenant : nous vous écrirons à l’arrivée pour finaliser.",
+    "productsTitle": "Produits en arrivage",
+    "productsSubtitle": "Ces produits arrivent prochainement. Laissez vos coordonnées pour une précommande, sans paiement maintenant."
+  },
+  "preorder": {
+    "title": "Précommander",
+    "intro": "Le prix et la date d'arrivée seront annoncés prochainement. Laissez vos coordonnées : nous vous contacterons dès qu'ils seront fixés. Aucun paiement n'est demandé maintenant.",
+    "name": "Nom complet",
+    "email": "Courriel",
+    "phone": "Téléphone (facultatif)",
+    "quantity": "Quantité",
+    "note": "Note (facultatif)",
+    "submit": "Envoyer ma demande",
+    "sending": "Envoi en cours…",
+    "saved": "Merci ! Votre demande est bien enregistrée. Nous vous contacterons dès que le prix sera fixé.",
+    "invalid": "Vérifiez les champs du formulaire.",
+    "unavailable": "Ce produit n'accepte plus de précommandes.",
+    "failed": "L'envoi a échoué. Réessayez."
   }
 }
