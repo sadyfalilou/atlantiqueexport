@@ -1317,6 +1317,9 @@ export async function getSalesOverview(filter: { from?: string; to?: string }): 
 
 export interface LotSalesRow {
   key: string;
+  /** Identifiant du lot, ou null pour le stock sans lot. */
+  lotId: string | null;
+  variantId: string;
   lotCode: string | null;
   expiresAt: string | null;
   name: string;
@@ -1403,6 +1406,8 @@ export async function getSalesByLot(filter: { from?: string; to?: string }): Pro
     const lot = lotId ? lotById.get(lotId) : undefined;
     const row: LotSalesRow = {
       key,
+      lotId,
+      variantId,
       lotCode: (lot?.lot_code as string | null) ?? null,
       expiresAt: (lot?.expires_at as string | null) ?? null,
       name: variant?.name ?? "",
@@ -1432,4 +1437,55 @@ export async function getSalesByLot(filter: { from?: string; to?: string }): Pro
   return [...rows.values()].sort(
     (a, b) => (a.expiresAt ?? "9999").localeCompare(b.expiresAt ?? "9999") || a.name.localeCompare(b.name, "fr"),
   );
+}
+
+export interface LotCustomerRow {
+  orderId: string;
+  orderNumber: string;
+  placedAt: string;
+  customerName: string | null;
+  email: string | null;
+  phone: string | null;
+  quantity: number;
+}
+
+/**
+ * Clients ayant reçu un format donné issu d'un lot donné : utile en cas de
+ * rappel. Ne prend que les commandes payées et non annulées, sur toutes les
+ * périodes, et seulement les prélèvements déjà rattachés au lot.
+ */
+export async function getLotCustomers(lotId: string | null, variantId: string): Promise<LotCustomerRow[]> {
+  const supabase = createAdminClient();
+  let request = supabase
+    .from("stock_movements")
+    .select(
+      `quantity_delta, order_id,
+       order:orders!inner(order_number, placed_at, customer_name, email, phone, payment_status, status)`,
+    )
+    .eq("movement_type", "sale")
+    .eq("variant_id", variantId)
+    .eq("order.payment_status", "paid")
+    .neq("order.status", "cancelled");
+  request = lotId ? request.eq("lot_id", lotId) : request.is("lot_id", null);
+
+  const { data } = await request;
+  const byOrder = new Map<string, LotCustomerRow>();
+  for (const row of (data ?? []) as Row[]) {
+    const order = row.order as Row;
+    const orderId = row.order_id as string;
+    const current =
+      byOrder.get(orderId) ??
+      {
+        orderId,
+        orderNumber: order.order_number as string,
+        placedAt: order.placed_at as string,
+        customerName: (order.customer_name as string | null) ?? null,
+        email: (order.email as string | null) ?? null,
+        phone: (order.phone as string | null) ?? null,
+        quantity: 0,
+      };
+    current.quantity += -(row.quantity_delta as number);
+    byOrder.set(orderId, current);
+  }
+  return [...byOrder.values()].sort((a, b) => b.placedAt.localeCompare(a.placedAt));
 }

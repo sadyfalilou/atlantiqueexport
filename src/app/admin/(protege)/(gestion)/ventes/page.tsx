@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getSalesByLot, getSalesOverview } from "@/lib/admin/queries";
+import { getLotCustomers, getSalesByLot, getSalesOverview } from "@/lib/admin/queries";
+import { PrintButton } from "@/components/admin/print-button";
 import { formatDate, formatPrice } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Ventes" };
@@ -36,6 +37,11 @@ export default async function AdminSalesPage({
   const productsInLot = selectedLot ? allLotRows.filter((row) => lotOf(row) === selectedLot) : [];
   let lotRows = selectedLot ? allLotRows.filter((row) => lotOf(row) === selectedLot) : allLotRows;
   if (selectedLot && selectedProduct) lotRows = lotRows.filter((row) => row.key === selectedProduct);
+  // Liste des clients : seulement quand un lot ET un produit précis sont choisis.
+  const lotCustomers =
+    view === "lot" && selectedLot && selectedProduct && lotRows.length === 1
+      ? await getLotCustomers(lotRows[0].lotId, lotRows[0].variantId)
+      : null;
 
   const totalCents = view === "produit"
     ? productRows.reduce((sum, row) => sum + row.amountCents, 0)
@@ -75,7 +81,7 @@ export default async function AdminSalesPage({
         Commandes payées et non annulées uniquement.
       </p>
 
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="mt-6 flex flex-wrap items-end justify-between gap-4 print:hidden">
         <nav aria-label="Vue" className="inline-flex gap-1 rounded-lg border border-line bg-surface p-1">
           {tab("produit", "Par produit")}
           {tab("lot", "Par lot")}
@@ -137,7 +143,7 @@ export default async function AdminSalesPage({
         </form>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 print:hidden">
         <div className="rounded-lg border border-line bg-surface p-4">
           <p className="text-xs tracking-wide text-muted uppercase">Encaissé</p>
           <p className="tabular mt-1 text-2xl font-semibold text-forest-900">{formatPrice(totalCents, "fr")}</p>
@@ -221,6 +227,56 @@ export default async function AdminSalesPage({
           </table>
         </div>
       )}
+
+      {lotCustomers ? (
+        <section className="mt-10" aria-labelledby="clients-lot">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="clients-lot" className="font-display text-xl font-semibold text-forest-900">
+                Clients : lot {lotRows[0].lotCode ?? "sans lot"} · {lotRows[0].name}
+                {lotRows[0].label ? ` ${lotRows[0].label}` : ""}
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                {lotCustomers.length} commande{lotCustomers.length > 1 ? "s" : ""} payée{lotCustomers.length > 1 ? "s" : ""},
+                toutes périodes confondues. Les commandes non livrées ne figurent pas encore ici.
+              </p>
+            </div>
+            <PrintButton />
+          </div>
+          {lotCustomers.length === 0 ? (
+            <p className="mt-6 rounded-lg border border-dashed border-line bg-surface p-8 text-center text-muted">
+              Aucun client pour ce lot et ce produit.
+            </p>
+          ) : (
+            <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-surface">
+              <table className="w-full min-w-[44rem] text-sm">
+                <thead className="border-b border-line text-left text-xs tracking-wide text-muted uppercase">
+                  <tr>
+                    <th scope="col" className="px-4 py-3">Commande</th>
+                    <th scope="col" className="px-4 py-3">Date</th>
+                    <th scope="col" className="px-4 py-3">Client</th>
+                    <th scope="col" className="px-4 py-3">Courriel</th>
+                    <th scope="col" className="px-4 py-3">Téléphone</th>
+                    <th scope="col" className="px-4 py-3 text-right">Quantité</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {lotCustomers.map((customer) => (
+                    <tr key={customer.orderId}>
+                      <td className="px-4 py-3 font-semibold text-forest-900">{customer.orderNumber}</td>
+                      <td className="px-4 py-3">{formatDate(customer.placedAt.slice(0, 10), "fr")}</td>
+                      <td className="px-4 py-3 text-forest-900">{customer.customerName ?? <span className="text-muted">Non renseigné</span>}</td>
+                      <td className="px-4 py-3">{customer.email ?? "—"}</td>
+                      <td className="px-4 py-3">{customer.phone ?? "—"}</td>
+                      <td className="tabular px-4 py-3 text-right">{customer.quantity}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }
