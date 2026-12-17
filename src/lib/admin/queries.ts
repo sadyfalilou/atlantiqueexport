@@ -1197,3 +1197,239 @@ export async function getPreorders(): Promise<AdminPreorder[]> {
     };
   });
 }
+
+export interface SalesRow {
+  sku: string;
+  name: string;
+  label: string;
+  quantity: number;
+  amountCents: number;
+}
+
+export interface SalesReport {
+  rows: SalesRow[];
+  totalQuantity: number;
+  totalCents: number;
+  orderCount: number;
+}
+
+/**
+ * Ventes par format, sur les commandes réellement payées et non annulées.
+ * « Encaissé » ne compte donc ni les commandes en attente de virement, ni les
+ * annulées. Les dates sont celles de la commande, en jours entiers (UTC).
+ */
+export async function getSalesByProduct(filter: { from?: string; to?: string }): Promise<SalesReport> {
+  const supabase = createAdminClient();
+  let request = supabase
+    .from("order_items")
+    .select(
+      `sku_snapshot, product_name_snapshot, unit_label_snapshot, quantity, line_total_cents,
+       order:orders!inner(id, payment_status, status, placed_at)`,
+    )
+    .eq("order.payment_status", "paid")
+    .neq("order.status", "cancelled");
+
+  if (filter.from) request = request.gte("order.placed_at", `${filter.from}T00:00:00Z`);
+  if (filter.to) {
+    const end = new Date(`${filter.to}T00:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + 1);
+    request = request.lt("order.placed_at", end.toISOString());
+  }
+
+  const { data } = await request;
+  const items = (data ?? []) as Row[];
+
+  const bySku = new Map<string, SalesRow>();
+  const orderIds = new Set<string>();
+  for (const item of items) {
+    const sku = item.sku_snapshot as string;
+    const order = item.order as Row | null;
+    if (order?.id) orderIds.add(order.id as string);
+    const current =
+      bySku.get(sku) ??
+      { sku, name: item.product_name_snapshot as string, label: (item.unit_label_snapshot as string) ?? "", quantity: 0, amountCents: 0 };
+    current.quantity += item.quantity as number;
+    current.amountCents += item.line_total_cents as number;
+    bySku.set(sku, current);
+  }
+
+  const rows = [...bySku.values()].sort((a, b) => b.amountCents - a.amountCents);
+  return {
+    rows,
+    totalQuantity: rows.reduce((sum, row) => sum + row.quantity, 0),
+    totalCents: rows.reduce((sum, row) => sum + row.amountCents, 0),
+    orderCount: orderIds.size,
+  };
+}
+
+export interface SalesOverviewRow extends SalesRow {
+  published: boolean;
+  /** Quantité physique restante, toutes ventes confondues. */
+  remaining: number;
+}
+
+/**
+ * Vue par format : les ventes de la période, plus les formats qui n'ont rien
+ * vendu (quantité 0) et le stock restant. On garde les formats en ligne, ceux
+ * qui ont du stock et ceux qui ont vendu ; les brouillons vides restent cachés.
+ */
+export async function getSalesOverview(filter: { from?: string; to?: string }): Promise<SalesOverviewRow[]> {
+  const supabase = createAdminClient();
+  const [sales, { data: variants }] = await Promise.all([
+    getSalesByProduct(filter),
+    supabase
+      .from("product_variants")
+      .select(
+        `sku, label_fr, is_active,
+         product:products(name_fr, published_at),
+         stock:stock_levels(quantity_on_hand)`,
+      )
+      .eq("is_active", true),
+  ]);
+
+  const soldBySku = new Map(sales.rows.map((row) => [row.sku, row]));
+  const overview: SalesOverviewRow[] = [];
+
+  for (const variant of (variants ?? []) as Row[]) {
+    const product = variant.product as Row | null;
+    const stock = variant.stock as Row | Row[] | null;
+    const stockRow = Array.isArray(stock) ? stock[0] : stock;
+    const remaining = (stockRow?.quantity_on_hand as number | undefined) ?? 0;
+    const published = Boolean(product?.published_at);
+    const sku = variant.sku as string;
+    const sold = soldBySku.get(sku);
+
+    if (!published && remaining === 0 && !sold) continue;
+
+    overview.push({
+      sku,
+      name: (product?.name_fr as string | undefined) ?? "",
+      label: (variant.label_fr as string | undefined) ?? "",
+      quantity: sold?.quantity ?? 0,
+      amountCents: sold?.amountCents ?? 0,
+      published,
+      remaining,
+    });
+  }
+
+  return overview.sort((a, b) => b.amountCents - a.amountCents || a.name.localeCompare(b.name, "fr"));
+}
+
+export interface LotSalesRow {
+  key: string;
+  lotCode: string | null;
+  expiresAt: string | null;
+  name: string;
+  label: string;
+  sku: string;
+  received: number;
+  sold: number;
+  remaining: number;
+  amountCents: number;
+}
+
+/**
+ * Ventes par lot : chaque prélèvement de stock est rattaché à son lot ; son
+ * montant est le prix unitaire de la ligne de commande fois la quantité
+ * prélevée. Même périmètre que les ventes : commandes payées, non annulées.
+ */
+export async function getSalesByLot(filter: { from?: string; to?: string }): Promise<LotSalesRow[]> {
+  const supabase = createAdminClient();
+
+  let movementRequest = supabase
+    .from("stock_movements")
+    .select(
+      `id, lot_id, variant_id, order_id, quantity_delta,
+       order:orders!inner(payment_status, status, placed_at)`,
+    )
+    .eq("movement_type", "sale")
+    .eq("order.payment_status", "paid")
+    .neq("order.status", "cancelled");
+  if (filter.from) movementRequest = movementRequest.gte("order.placed_at", `${filter.from}T00:00:00Z`);
+  if (filter.to) {
+    const end = new Date(`${filter.to}T00:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + 1);
+    movementRequest = movementRequest.lt("order.placed_at", end.toISOString());
+  }
+
+  const [{ data: movements }, { data: lots }, { data: variants }] = await Promise.all([
+    movementRequest,
+    supabase
+      .from("inventory_lots")
+      .select("id, variant_id, lot_code, expires_at, quantity_received, quantity_on_hand"),
+    supabase
+      .from("product_variants")
+      .select("id, sku, label_fr, product:products(name_fr)"),
+  ]);
+
+  const variantById = new Map(
+    ((variants ?? []) as Row[]).map((v) => [
+      v.id as string,
+      {
+        sku: v.sku as string,
+        label: (v.label_fr as string) ?? "",
+        name: ((v.product as Row | null)?.name_fr as string | undefined) ?? "",
+      },
+    ]),
+  );
+
+  // Prix unitaire par ligne de commande : montant de la ligne divisé par la quantité.
+  const orderIds = [...new Set(((movements ?? []) as Row[]).map((m) => m.order_id as string))];
+  const unitPrice = new Map<string, number>();
+  if (orderIds.length > 0) {
+    const { data: lines } = await supabase
+      .from("order_items")
+      .select("order_id, variant_id, quantity, line_total_cents")
+      .in("order_id", orderIds);
+    const totals = new Map<string, { cents: number; qty: number }>();
+    for (const line of (lines ?? []) as Row[]) {
+      const key = `${line.order_id}|${line.variant_id}`;
+      const t = totals.get(key) ?? { cents: 0, qty: 0 };
+      t.cents += line.line_total_cents as number;
+      t.qty += line.quantity as number;
+      totals.set(key, t);
+    }
+    for (const [key, t] of totals) if (t.qty > 0) unitPrice.set(key, t.cents / t.qty);
+  }
+
+  const rows = new Map<string, LotSalesRow>();
+  const lotById = new Map(((lots ?? []) as Row[]).map((l) => [l.id as string, l]));
+
+  const ensureRow = (lotId: string | null, variantId: string): LotSalesRow => {
+    const key = lotId ?? `nolot|${variantId}`;
+    const existing = rows.get(key);
+    if (existing) return existing;
+    const variant = variantById.get(variantId);
+    const lot = lotId ? lotById.get(lotId) : undefined;
+    const row: LotSalesRow = {
+      key,
+      lotCode: (lot?.lot_code as string | null) ?? null,
+      expiresAt: (lot?.expires_at as string | null) ?? null,
+      name: variant?.name ?? "",
+      label: variant?.label ?? "",
+      sku: variant?.sku ?? "",
+      received: (lot?.quantity_received as number | undefined) ?? 0,
+      sold: 0,
+      remaining: (lot?.quantity_on_hand as number | undefined) ?? 0,
+      amountCents: 0,
+    };
+    rows.set(key, row);
+    return row;
+  };
+
+  for (const m of (movements ?? []) as Row[]) {
+    const variantId = m.variant_id as string;
+    const lotId = (m.lot_id as string | null) ?? null;
+    const qty = -(m.quantity_delta as number);
+    const row = ensureRow(lotId, variantId);
+    row.sold += qty;
+    row.amountCents += Math.round(qty * (unitPrice.get(`${m.order_id}|${variantId}`) ?? 0));
+  }
+
+  // Les lots sans ventes restent visibles, pour voir ce qu'il reste à vendre.
+  for (const lot of (lots ?? []) as Row[]) ensureRow(lot.id as string, lot.variant_id as string);
+
+  return [...rows.values()].sort(
+    (a, b) => (a.expiresAt ?? "9999").localeCompare(b.expiresAt ?? "9999") || a.name.localeCompare(b.name, "fr"),
+  );
+}

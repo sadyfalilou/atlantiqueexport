@@ -318,6 +318,44 @@ export async function deleteOrderAction(formData: FormData): Promise<void> {
   redirect("/admin/commandes");
 }
 
+const SOLD_STATUSES = ["delivered", "completed"];
+const RELEASED_STATUSES = ["cancelled", "refunded", "expired"];
+
+/**
+ * Met le stock d'une commande à jour selon son nouveau statut :
+ * - livrée : la réservation devient une vente (le stock physique baisse) ;
+ * - annulée : la réservation est rendue au stock disponible.
+ * Sans cela, une commande livrée reste « réservée » pour toujours et le stock
+ * affiché est faux.
+ */
+async function settleOrderStock(
+  supabase: ReturnType<typeof createAdminClient>,
+  orderId: string,
+  previous: string | null,
+  next: string,
+): Promise<void> {
+  const becomesSold = SOLD_STATUSES.includes(next) && !SOLD_STATUSES.includes(previous ?? "");
+  const becomesReleased =
+    RELEASED_STATUSES.includes(next) &&
+    !SOLD_STATUSES.includes(previous ?? "") &&
+    !RELEASED_STATUSES.includes(previous ?? "");
+  if (!becomesSold && !becomesReleased) return;
+
+  const { data: lines } = await supabase
+    .from("order_items")
+    .select("variant_id, quantity")
+    .eq("order_id", orderId);
+
+  for (const line of (lines ?? []) as Array<{ variant_id: string; quantity: number }>) {
+    const { error } = await supabase.rpc(becomesSold ? "consume_stock" : "release_stock", {
+      p_variant_id: line.variant_id,
+      p_quantity: line.quantity,
+      p_order_id: orderId,
+    });
+    if (error) console.error("Mise à jour du stock refusée :", error);
+  }
+}
+
 export async function updateOrderStatusAction(formData: FormData): Promise<void> {
   const member = await getStaffMember();
   if (!member || !hasRole(member, "super_admin", "manager", "picker", "driver")) return;
@@ -352,6 +390,13 @@ export async function updateOrderStatusAction(formData: FormData): Promise<void>
 
   const changed = data?.[0];
   if (!changed) return;
+
+  await settleOrderStock(
+    supabase,
+    parsed.data.orderId,
+    previous?.[0]?.status ?? null,
+    parsed.data.status,
+  );
 
   await logAdminAction(member.userId, "order.status", "orders", parsed.data.orderId, {
     from: previous?.[0]?.status ?? null,

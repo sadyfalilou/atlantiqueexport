@@ -81,6 +81,7 @@ const GROUPS: Array<{ label: string; items: Item[] }> = [
       { href: "/admin/stocks", label: "Stocks", icon: "stock" },
       { href: "/admin/arrivages", label: "Arrivages", icon: "shipments" },
       { href: "/admin/precommandes", label: "Précommandes", icon: "orders" },
+      { href: "/admin/ventes", label: "Ventes", icon: "dashboard" },
       { href: "/admin/livraison", label: "Livraison", icon: "delivery" },
     ],
   },
