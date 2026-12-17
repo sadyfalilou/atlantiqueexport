@@ -442,6 +442,7 @@
     "saved": "Merci ! Votre demande est bien enregistrée. Nous vous contacterons dès que le prix sera fixé.",
     "invalid": "Vérifiez les champs du formulaire.",
     "unavailable": "Ce produit n'accepte plus de précommandes.",
-    "failed": "L'envoi a échoué. Réessayez."
+    "failed": "L'envoi a échoué. Réessayez.",
+    "nameInvalid": "Indiquez votre prénom et votre nom (au moins deux mots)."
   }
 }

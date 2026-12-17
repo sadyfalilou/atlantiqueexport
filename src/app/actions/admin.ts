@@ -279,6 +279,45 @@ export async function deletePreorderAction(formData: FormData): Promise<void> {
   revalidatePath("/admin/precommandes");
 }
 
+/**
+ * Supprime définitivement une commande annulée, avec ses articles, son
+ * historique de statuts et ses paiements. Réservé au super administrateur, et
+ * refusé pour une commande encore active : on n'efface pas une commande en cours.
+ */
+export async function deleteOrderAction(formData: FormData): Promise<void> {
+  const member = await getStaffMember();
+  if (!member || !hasRole(member, "super_admin")) return;
+
+  const orderId = formData.get("orderId");
+  if (typeof orderId !== "string" || !z.uuid().safeParse(orderId).success) return;
+
+  const supabase = createAdminClient();
+  const { data: order } = await supabase
+    .from("orders")
+    .select("id, order_number, status")
+    .eq("id", orderId)
+    .limit(1)
+    .maybeSingle();
+  if (!order || order.status !== "cancelled") return;
+
+  const { error } = await supabase
+    .from("orders")
+    .delete()
+    .eq("id", orderId)
+    .eq("status", "cancelled");
+  if (error) {
+    console.error("Suppression de la commande refusée :", error);
+    return;
+  }
+
+  // Le journal garde le numéro de commande, jamais les coordonnées du client.
+  await logAdminAction(member.userId, "order.delete", "orders", orderId, {
+    orderNumber: order.order_number as string,
+  });
+  revalidatePath("/admin/commandes");
+  redirect("/admin/commandes");
+}
+
 export async function updateOrderStatusAction(formData: FormData): Promise<void> {
   const member = await getStaffMember();
   if (!member || !hasRole(member, "super_admin", "manager", "picker", "driver")) return;

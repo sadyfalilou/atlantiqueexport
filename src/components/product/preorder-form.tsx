@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,8 @@ export function PreorderForm({
   locale: Locale;
 }) {
   const t = useTranslations("preorder");
+  // Moment d'affichage du formulaire, pour écarter les envois trop rapides (robots).
+  const [startedAt] = useState(() => Date.now());
   const [state, formAction] = useActionState<PreorderState, FormData>(
     submitPreorderAction,
     { status: "idle" },
@@ -55,6 +57,14 @@ export function PreorderForm({
         <input type="hidden" name="productId" value={productId} />
         <input type="hidden" name="variantId" value={variantId} />
         <input type="hidden" name="locale" value={locale} />
+        <input type="hidden" name="startedAt" value={startedAt} />
+        {/* Champ piège : invisible pour les personnes, rempli par les robots. */}
+        <div aria-hidden="true" className="hidden">
+          <label>
+            Site web
+            <input name="website" tabIndex={-1} autoComplete="off" />
+          </label>
+        </div>
 
         <label className="flex flex-col gap-1 text-sm sm:col-span-2">
           <span className="font-semibold text-forest-900">{t("name")}</span>
@@ -70,7 +80,7 @@ export function PreorderForm({
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-semibold text-forest-900">{t("quantity")}</span>
-          <input name="quantity" type="number" min={1} max={50} defaultValue={1} required className={field} />
+          <input name="quantity" type="number" min={1} max={10} defaultValue={1} required className={field} />
         </label>
         <label className="flex flex-col gap-1 text-sm sm:col-span-2">
           <span className="font-semibold text-forest-900">{t("note")}</span>
@@ -80,7 +90,7 @@ export function PreorderForm({
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <Submit label={t("submit")} pendingLabel={t("sending")} />
           {state.status === "error" && state.code ? (
-            <span role="alert" className="text-sm text-danger">{t(state.code)}</span>
+            <span role="alert" className="text-sm text-danger">{t(state.code === "name" ? "nameInvalid" : state.code)}</span>
           ) : null}
         </div>
       </form>

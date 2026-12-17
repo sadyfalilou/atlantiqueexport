@@ -3,7 +3,12 @@
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueAdminPreorderEmail } from "@/lib/resend/order-emails";
-import { isPreorderable } from "@/lib/catalog/preorder";
+import {
+  isPlausibleFullName,
+  isPreorderable,
+  MAX_PREORDER_QUANTITY,
+  MIN_FILL_MILLISECONDS,
+} from "@/lib/catalog/preorder";
 
 /**
  * Demande de précommande, déposée par un visiteur sur la fiche d'un produit
@@ -14,17 +19,26 @@ import { isPreorderable } from "@/lib/catalog/preorder";
 export type PreorderState = {
   status: "idle" | "saved" | "error";
   /** Code d'erreur, traduit côté interface. */
-  code?: "invalid" | "unavailable" | "failed";
+  code?: "invalid" | "name" | "unavailable" | "failed";
 };
 
 const preorderInput = z.object({
   productId: z.uuid(),
   variantId: z.uuid(),
-  customerName: z.string().trim().min(2).max(120),
+  customerName: z
+    .string()
+    .trim()
+    .min(2)
+    .max(120)
+    .refine(isPlausibleFullName, "name"),
   // Courriel facultatif ; téléphone obligatoire, pour reprendre contact.
   email: z.union([z.literal(""), z.email().max(254)]).optional(),
   phone: z.string().trim().min(7, "phone").max(30),
-  quantity: z.coerce.number().int().min(1).max(50),
+  quantity: z.coerce.number().int().min(1).max(MAX_PREORDER_QUANTITY),
+  // Champs anti-spam : `website` doit rester vide (les robots le remplissent),
+  // `startedAt` indique quand le formulaire a été affiché.
+  website: z.string().max(200).optional(),
+  startedAt: z.coerce.number().optional(),
   note: z.string().trim().max(500).optional(),
   locale: z.enum(["fr", "en"]),
 });
@@ -42,9 +56,21 @@ export async function submitPreorderAction(
     quantity: formData.get("quantity") ?? "",
     note: formData.get("note") ?? "",
     locale: formData.get("locale") ?? "fr",
+    website: formData.get("website") ?? "",
+    startedAt: formData.get("startedAt") ?? undefined,
   });
-  if (!parsed.success) return { status: "error", code: "invalid" };
+  if (!parsed.success) {
+    const nameIssue = parsed.error.issues.some((issue) => issue.message === "name");
+    return { status: "error", code: nameIssue ? "name" : "invalid" };
+  }
   const input = parsed.data;
+
+  // Un robot remplit le champ caché ou envoie trop vite : on fait comme si la
+  // demande était reçue, sans rien enregistrer ni prévenir l'équipe.
+  const filledHoneypot = (input.website ?? "").trim().length > 0;
+  const tooFast =
+    input.startedAt === undefined || Date.now() - input.startedAt < MIN_FILL_MILLISECONDS;
+  if (filledHoneypot || tooFast) return { status: "saved" };
 
   const supabase = createAdminClient();
 

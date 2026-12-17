@@ -442,6 +442,7 @@
     "saved": "Thank you! Your request is saved. We will contact you as soon as the price is set.",
     "invalid": "Please check the form fields.",
     "unavailable": "This product no longer accepts pre-orders.",
-    "failed": "Sending failed. Please try again."
+    "failed": "Sending failed. Please try again.",
+    "nameInvalid": "Please enter your first and last name (at least two words)."
   }
 }

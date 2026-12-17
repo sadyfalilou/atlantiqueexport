@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { OrderCustomerForm } from "@/components/admin/order-customer-form";
+import { DeleteOrderButton } from "@/components/admin/order-delete-button";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Banknote, CheckCircle2 } from "lucide-react";
@@ -51,6 +52,7 @@ export default async function AdminOrderPage({
   const member = await getStaffMember();
   const canConfirmPayment = member != null && hasRole(member, "super_admin", "manager");
   const awaitingPayment = order.paymentStatus !== "paid";
+  const canDelete = member != null && hasRole(member, "super_admin");
 
   return (
     <div>
@@ -250,6 +252,20 @@ export default async function AdminOrderPage({
               </Button>
             </form>
           </section>
+
+          {order.status === "cancelled" && canDelete ? (
+            <section className="rounded-lg border border-danger/40 bg-surface p-5">
+              <h2 className="font-display text-lg font-semibold text-forest-900">
+                Supprimer
+              </h2>
+              <p className="mt-2 text-sm text-muted">
+                Réservé au super administrateur, pour une commande annulée.
+              </p>
+              <div className="mt-3">
+                <DeleteOrderButton orderId={order.id} />
+              </div>
+            </section>
+          ) : null}
         </aside>
       </div>
     </div>
