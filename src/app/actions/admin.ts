@@ -19,6 +19,7 @@ import {
 import { isKnownRegion } from "@/lib/regions";
 import { queueEmail } from "@/lib/resend";
 import { ASSIGNABLE_ROLES } from "@/lib/admin/roles";
+import { formatPrice } from "@/lib/utils";
 
 /**
  * Actions de l'administration.
@@ -354,6 +355,127 @@ async function settleOrderStock(
     });
     if (error) console.error("Mise à jour du stock refusée :", error);
   }
+}
+
+export type OrderItemsState = { status: "idle" | "saved" | "error"; message?: string };
+
+const MAX_LINE_QUANTITY = 999;
+
+/** Un nombre entier entre 0 et 999 ; sinon null. Une chaîne vide n'est pas un zéro. */
+function parseLineQuantity(raw: FormDataEntryValue | null): number | null {
+  if (typeof raw !== "string" || !/^\d+$/.test(raw.trim())) return null;
+  const value = Number.parseInt(raw.trim(), 10);
+  return value <= MAX_LINE_QUANTITY ? value : null;
+}
+
+/**
+ * Modifie les articles d'une commande en cours : quantités, retraits, ajout.
+ * Tout passe par la fonction `replace_order_items`, dans une seule transaction :
+ * stock réservé, lignes et total changent ensemble, ou pas du tout. Le montant
+ * déjà encaissé n'est pas modifié : l'écart est indiqué pour être réglé à la main.
+ */
+export async function updateOrderItemsAction(
+  _previous: OrderItemsState,
+  formData: FormData,
+): Promise<OrderItemsState> {
+  const member = await getStaffMember();
+  if (!member || !hasRole(member, "super_admin", "manager")) {
+    return { status: "error", message: "Vous n'avez pas les droits nécessaires." };
+  }
+
+  const orderId = formData.get("orderId");
+  if (typeof orderId !== "string" || !z.uuid().safeParse(orderId).success) {
+    return { status: "error", message: "Commande inconnue." };
+  }
+
+  const supabase = createAdminClient();
+  const { data: order } = await supabase
+    .from("orders")
+    .select("order_number, total_cents")
+    .eq("id", orderId)
+    .limit(1)
+    .maybeSingle();
+  if (!order) return { status: "error", message: "Commande introuvable." };
+
+  // Quantités actuelles par format. Un format absent du formulaire garde sa quantité.
+  const { data: lines } = await supabase
+    .from("order_items")
+    .select("variant_id, quantity")
+    .eq("order_id", orderId);
+  const current = new Map<string, number>();
+  for (const line of (lines ?? []) as Array<{ variant_id: string | null; quantity: number }>) {
+    if (!line.variant_id) continue;
+    current.set(line.variant_id, (current.get(line.variant_id) ?? 0) + line.quantity);
+  }
+
+  // Pour chaque article : quantité, suppression, ou changement de format.
+  const items = new Map<string, number>();
+  const add = (variantId: string, quantity: number) =>
+    items.set(variantId, (items.get(variantId) ?? 0) + quantity);
+  for (const variantId of [...current.keys()]) {
+    const raw = formData.get(`qty_${variantId}`);
+    let quantity = current.get(variantId) ?? 0;
+    if (raw !== null) {
+      const parsed = parseLineQuantity(raw);
+      if (parsed === null) return { status: "error", message: "Quantité invalide (un nombre entier de 0 à 999)." };
+      quantity = parsed;
+    }
+    if (formData.get(`remove_${variantId}`) === "on") quantity = 0;
+
+    const target = formData.get(`variant_${variantId}`);
+    if (typeof target === "string" && target !== "" && target !== variantId) {
+      if (!z.uuid().safeParse(target).success) return { status: "error", message: "Format inconnu." };
+      // Changer de format : l'ancien format sort, sa quantité passe sur le nouveau.
+      add(variantId, 0);
+      add(target, quantity);
+    } else {
+      add(variantId, quantity);
+    }
+  }
+
+  // Ajout d'un format, s'il est demandé.
+  const addVariant = formData.get("addVariant");
+  if (typeof addVariant === "string" && addVariant !== "") {
+    if (!z.uuid().safeParse(addVariant).success) return { status: "error", message: "Format inconnu." };
+    const addQuantity = parseLineQuantity(formData.get("addQuantity"));
+    if (!addQuantity) return { status: "error", message: "Quantité à ajouter invalide." };
+    items.set(addVariant, (items.get(addVariant) ?? 0) + addQuantity);
+  }
+
+  const payload = [...items.entries()].map(([variant_id, quantity]) => ({ variant_id, quantity }));
+  if (!payload.some((item) => item.quantity > 0)) {
+    return { status: "error", message: "Une commande doit garder au moins un article." };
+  }
+
+  const { data, error } = await supabase.rpc("replace_order_items", {
+    p_order_id: orderId,
+    p_items: payload,
+  });
+  if (error) return { status: "error", message: error.message };
+
+  const result = data as { old_total: number; new_total: number; paid: number };
+  await logAdminAction(member.userId, "order.items", "orders", orderId, {
+    oldTotalCents: result.old_total,
+    newTotalCents: result.new_total,
+    paidCents: result.paid,
+  });
+
+  revalidatePath(`/admin/commandes/${order.order_number}`);
+  revalidatePath("/admin/commandes");
+  revalidatePath("/admin/ventes");
+
+  const fmt = (cents: number) => formatPrice(cents, "fr");
+  const gap = result.new_total - result.paid;
+  const balance =
+    gap > 0
+      ? `Reste à encaisser : ${fmt(gap)}.`
+      : gap < 0
+        ? `Trop-perçu : ${fmt(-gap)} à rembourser au client.`
+        : "Le montant encaissé couvre le nouveau total.";
+  return {
+    status: "saved",
+    message: `Articles enregistrés. Nouveau total : ${fmt(result.new_total)}. Encaissé : ${fmt(result.paid)}. ${balance}`,
+  };
 }
 
 export async function updateOrderStatusAction(formData: FormData): Promise<void> {

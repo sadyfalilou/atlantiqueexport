@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { OrderCustomerForm } from "@/components/admin/order-customer-form";
 import { DeleteOrderButton } from "@/components/admin/order-delete-button";
+import { OrderItemsForm } from "@/components/admin/order-items-form";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Banknote, CheckCircle2 } from "lucide-react";
-import { getOrderByNumber } from "@/lib/admin/queries";
+import { getEditableVariants, getOrderByNumber, getOrderPaidCents } from "@/lib/admin/queries";
 import { getStaffMember, hasRole } from "@/lib/supabase/auth";
 import {
   confirmInteracPaymentAction,
@@ -53,6 +54,11 @@ export default async function AdminOrderPage({
   const canConfirmPayment = member != null && hasRole(member, "super_admin", "manager");
   const awaitingPayment = order.paymentStatus !== "paid";
   const canDelete = member != null && hasRole(member, "super_admin");
+  const canEditItems = member != null && hasRole(member, "super_admin", "manager");
+  const editable = ["new", "pending_payment", "paid", "confirmed", "preparing", "ready_for_pickup", "out_for_delivery"].includes(order.status);
+  const [variants, paidCents] = canEditItems && editable
+    ? await Promise.all([getEditableVariants(), getOrderPaidCents(order.id)])
+    : [[], 0];
 
   return (
     <div>
@@ -169,6 +175,7 @@ export default async function AdminOrderPage({
           </table>
         </section>
 
+
         {/* --- Client et réception --- */}
         <aside className="space-y-6">
           <section className="rounded-lg border border-line bg-surface p-5">
@@ -268,6 +275,28 @@ export default async function AdminOrderPage({
           ) : null}
         </aside>
       </div>
+
+      {canEditItems && editable ? (
+        <section className="rounded-lg border border-line bg-surface">
+          <h2 className="border-b border-line px-5 py-4 font-display text-lg font-semibold text-forest-900">
+            Modifier les articles
+          </h2>
+          <p className="px-5 pt-4 text-sm text-muted">
+            Encaissé à ce jour : {formatPrice(paidCents, "fr")} · Total actuel : {formatPrice(order.totalCents, "fr")}
+          </p>
+          <OrderItemsForm
+            orderId={order.id}
+            lines={order.items.map((item) => ({
+              variantId: item.variantId,
+              name: item.name,
+              label: item.label,
+              sku: item.sku,
+              quantity: item.quantity,
+            }))}
+            variants={variants}
+          />
+        </section>
+      ) : null}
     </div>
   );
 }

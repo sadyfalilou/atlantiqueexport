@@ -33,6 +33,7 @@ export interface AdminOrder {
   slot: { date: string; startTime: string; endTime: string } | null;
   zoneName: string | null;
   items: Array<{
+    variantId: string | null;
     name: string;
     sku: string;
     label: string;
@@ -48,7 +49,7 @@ const ORDER_SELECT = `
   delivery_address, customer_name, sold_by,
   slot:delivery_slots(slot_date, start_time, end_time),
   zone:delivery_zones(name),
-  items:order_items(product_name_snapshot, sku_snapshot, unit_label_snapshot,
+  items:order_items(variant_id, product_name_snapshot, sku_snapshot, unit_label_snapshot,
                     quantity, unit_price_cents, line_total_cents)
 `;
 
@@ -58,7 +59,7 @@ const ORDER_SELECT_INNER_SLOT = `
   delivery_address, customer_name, sold_by,
   slot:delivery_slots!inner(slot_date, start_time, end_time),
   zone:delivery_zones(name),
-  items:order_items(product_name_snapshot, sku_snapshot, unit_label_snapshot,
+  items:order_items(variant_id, product_name_snapshot, sku_snapshot, unit_label_snapshot,
                     quantity, unit_price_cents, line_total_cents)
 `;
 
@@ -94,6 +95,7 @@ function toOrder(row: Row): AdminOrder {
       : null,
     zoneName: (zone?.name as string | undefined) ?? null,
     items: ((row.items as Row[] | null) ?? []).map((item) => ({
+      variantId: (item.variant_id as string | null) ?? null,
       name: item.product_name_snapshot as string,
       sku: item.sku_snapshot as string,
       label: item.unit_label_snapshot as string,
@@ -1488,4 +1490,41 @@ export async function getLotCustomers(lotId: string | null, variantId: string): 
     byOrder.set(orderId, current);
   }
   return [...byOrder.values()].sort((a, b) => b.placedAt.localeCompare(a.placedAt));
+}
+
+export interface EditableVariant {
+  id: string;
+  sku: string;
+  name: string;
+  label: string;
+  unitPriceCents: number;
+}
+
+/** Formats actifs, pour ajouter un article à une commande. */
+export async function getEditableVariants(): Promise<EditableVariant[]> {
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("product_variants")
+    .select("id, sku, label_fr, retail_price_cents, product:products(name_fr)")
+    .eq("is_active", true);
+  return ((data ?? []) as Row[])
+    .map((row) => ({
+      id: row.id as string,
+      sku: row.sku as string,
+      name: ((row.product as Row | null)?.name_fr as string | undefined) ?? "",
+      label: (row.label_fr as string) ?? "",
+      unitPriceCents: row.retail_price_cents as number,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr") || a.label.localeCompare(b.label, "fr"));
+}
+
+/** Montant déjà encaissé pour une commande. */
+export async function getOrderPaidCents(orderId: string): Promise<number> {
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("payments")
+    .select("amount_cents")
+    .eq("order_id", orderId)
+    .eq("status", "paid");
+  return ((data ?? []) as Row[]).reduce((sum, row) => sum + (row.amount_cents as number), 0);
 }
