@@ -37,6 +37,18 @@ export default async function AdminStockPage({
     .order("quantity_available")
     .limit(500);
 
+  // Vendu : sorties de stock liées aux ventes (commandes livrées), toutes périodes.
+  const { data: sales } = await supabase
+    .from("stock_movements")
+    .select("variant_id, quantity_delta")
+    .eq("movement_type", "sale")
+    .limit(10000);
+  const soldByVariant = new Map<string, number>();
+  for (const sale of (sales ?? []) as Row[]) {
+    const id = sale.variant_id as string;
+    soldByVariant.set(id, (soldByVariant.get(id) ?? 0) - (sale.quantity_delta as number));
+  }
+
   const allRows = ((data ?? []) as Row[]).map((row) => {
     const variant = row.variant as Row | null;
     const product = variant?.product as Row | null;
@@ -46,6 +58,7 @@ export default async function AdminStockPage({
       label: (variant?.label_fr as string) ?? "",
       name: (product?.name_fr as string) ?? "",
       onHand: row.quantity_on_hand as number,
+      sold: soldByVariant.get((variant?.id as string) ?? "") ?? 0,
       reserved: row.quantity_reserved as number,
       available: row.quantity_available as number,
       threshold: row.low_stock_threshold as number,
@@ -117,6 +130,7 @@ export default async function AdminStockPage({
             <tr>
               <th scope="col" className="px-4 py-3">Produit</th>
               <th scope="col" className="px-4 py-3 text-right">Détenu</th>
+              <th scope="col" className="px-4 py-3 text-right">Vendu</th>
               <th scope="col" className="px-4 py-3 text-right">Réservé</th>
               <th scope="col" className="px-4 py-3 text-right">Disponible</th>
               <th scope="col" className="px-4 py-3 text-right">Seuil</th>
@@ -125,7 +139,7 @@ export default async function AdminStockPage({
           <tbody className="divide-y divide-line">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-muted">
+                <td colSpan={6} className="px-4 py-8 text-center text-muted">
                   Aucun format ne correspond à cette recherche.
                 </td>
               </tr>
@@ -141,6 +155,7 @@ export default async function AdminStockPage({
                     </span>
                   </td>
                   <td className="tabular px-4 py-3 text-right">{row.onHand}</td>
+                  <td className="tabular px-4 py-3 text-right">{row.sold}</td>
                   <td className="tabular px-4 py-3 text-right text-muted">
                     {row.reserved}
                   </td>
