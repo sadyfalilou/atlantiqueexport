@@ -1,8 +1,8 @@
 "use server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { queueEmail } from "@/lib/resend";
 import { newsletterSchema } from "@/lib/validation/newsletter";
+import { MIN_FILL_MILLISECONDS } from "@/lib/catalog/preorder";
 
 /**
  * Le client n'affiche jamais un texte venu du serveur : l'action renvoie un
@@ -16,6 +16,14 @@ export async function subscribeToNewsletter(
   _previousState: NewsletterState,
   formData: FormData,
 ): Promise<NewsletterState> {
+  // Champ piège et délai minimum : un robot remplit le champ caché ou envoie
+  // le formulaire en une fraction de seconde. On répond « inscrit » sans rien
+  // enregistrer ni envoyer de courriel.
+  const honeypot = String(formData.get("website") ?? "").trim();
+  const startedAt = Number(formData.get("startedAt"));
+  const tooFast = !Number.isFinite(startedAt) || Date.now() - startedAt < MIN_FILL_MILLISECONDS;
+  if (honeypot !== "" || tooFast) return { status: "accepted" };
+
   const parsed = newsletterSchema.safeParse({
     email: formData.get("email"),
     locale: formData.get("locale") ?? "fr",
@@ -51,17 +59,6 @@ export async function subscribeToNewsletter(
       console.error("Erreur lors de l'inscription:", insertError);
       return { status: "error" };
     }
-
-    // Le formulaire ne demande que l'adresse : on ne connaît donc aucun nom.
-    // Le modèle sait saluer sans — « Bonjour, merci de vous être inscrit ».
-    // Découper l'adresse pour en tirer un prénom donnerait « Bonjour
-    // sadyfalilou1988 », ce qui est pire que pas de nom du tout.
-    await queueEmail({
-      type: "welcome",
-      recipientEmail: email,
-      locale,
-      data: { recipientName: null },
-    });
 
     return { status: "accepted" };
   } catch (err) {

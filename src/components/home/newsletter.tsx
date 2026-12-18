@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -23,6 +23,8 @@ function SubmitButton({ label }: { label: string }) {
 export function Newsletter() {
   const t = useTranslations("home.newsletter");
   const locale = useLocale();
+  // Moment d'affichage du formulaire, pour écarter les envois trop rapides (robots).
+  const [startedAt] = useState(() => Date.now());
   const [state, formAction] = useActionState<NewsletterState, FormData>(
     subscribeToNewsletter,
     { status: "idle" },
@@ -39,6 +41,14 @@ export function Newsletter() {
 
           <form action={formAction} className="mt-6">
             <input type="hidden" name="locale" value={locale} />
+            <input type="hidden" name="startedAt" value={startedAt} />
+            {/* Champ piège : invisible pour les personnes, rempli par les robots. */}
+            <div aria-hidden="true" className="hidden">
+              <label>
+                Site web
+                <input name="website" tabIndex={-1} autoComplete="off" />
+              </label>
+            </div>
 
             <label
               htmlFor="newsletter-email"
