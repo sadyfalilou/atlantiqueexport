@@ -3,6 +3,7 @@ import { AlertTriangle } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStaffMember, hasRole } from "@/lib/supabase/auth";
 import { StockMovementForm } from "@/components/admin/stock-movement-form";
+import { StockTransferForm } from "@/components/admin/stock-transfer-form";
 import { StockThresholdForm } from "@/components/admin/stock-threshold-form";
 import { ListFilter } from "@/components/admin/list-filter";
 import { matches } from "@/lib/admin/search";
@@ -49,6 +50,20 @@ export default async function AdminStockPage({
     soldByVariant.set(id, (soldByVariant.get(id) ?? 0) - (sale.quantity_delta as number));
   }
 
+  // Détail par emplacement : disponible = détenu − réservé, à chaque endroit.
+  const { data: locationLevels } = await supabase
+    .from("stock_location_levels")
+    .select("variant_id, quantity_on_hand, quantity_reserved, location:stock_locations(code)")
+    .limit(5000);
+  const byLocation = new Map<string, { MTL: number; QC: number }>();
+  for (const level of (locationLevels ?? []) as Row[]) {
+    const location = level.location as Row | null;
+    const code = (location?.code as "MTL" | "QC" | undefined) ?? "MTL";
+    const entry = byLocation.get(level.variant_id as string) ?? { MTL: 0, QC: 0 };
+    entry[code] = (level.quantity_on_hand as number) - (level.quantity_reserved as number);
+    byLocation.set(level.variant_id as string, entry);
+  }
+
   const allRows = ((data ?? []) as Row[]).map((row) => {
     const variant = row.variant as Row | null;
     const product = variant?.product as Row | null;
@@ -59,13 +74,19 @@ export default async function AdminStockPage({
       name: (product?.name_fr as string) ?? "",
       onHand: row.quantity_on_hand as number,
       sold: soldByVariant.get((variant?.id as string) ?? "") ?? 0,
+      montreal: byLocation.get((variant?.id as string) ?? "")?.MTL ?? 0,
+      quebec: byLocation.get((variant?.id as string) ?? "")?.QC ?? 0,
       reserved: row.quantity_reserved as number,
       available: row.quantity_available as number,
       threshold: row.low_stock_threshold as number,
     };
   });
 
-  const rows = allRows.filter((row) => matches(query, row.name, row.label, row.sku));
+  // Tri alphabétique : produit, puis format.
+  const sorted = [...allRows].sort(
+    (a, b) => a.name.localeCompare(b.name, "fr") || a.label.localeCompare(b.label, "fr"),
+  );
+  const rows = sorted.filter((row) => matches(query, row.name, row.label, row.sku));
   const low = rows.filter((row) => row.available <= row.threshold).length;
 
   const [member, movements] = await Promise.all([
@@ -133,13 +154,15 @@ export default async function AdminStockPage({
               <th scope="col" className="px-4 py-3 text-right">Vendu</th>
               <th scope="col" className="px-4 py-3 text-right">Réservé</th>
               <th scope="col" className="px-4 py-3 text-right">Disponible</th>
+              <th scope="col" className="px-4 py-3 text-right">Dispo Montréal</th>
+              <th scope="col" className="px-4 py-3 text-right">Dispo Québec</th>
               <th scope="col" className="px-4 py-3 text-right">Seuil</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted">
+                <td colSpan={8} className="px-4 py-8 text-center text-muted">
                   Aucun format ne correspond à cette recherche.
                 </td>
               </tr>
@@ -173,6 +196,8 @@ export default async function AdminStockPage({
                       row.available
                     )}
                   </td>
+                  <td className="tabular px-4 py-3 text-right">{row.montreal}</td>
+                  <td className="tabular px-4 py-3 text-right">{row.quebec}</td>
                   <td className="px-4 py-3 text-right">
                     {canEdit ? (
                       <StockThresholdForm
@@ -202,7 +227,14 @@ export default async function AdminStockPage({
 
         <div className="mt-4">
           {canEdit ? (
+            <div>
             <StockMovementForm variants={rows} />
+            <h3 className="mt-10 font-display text-base font-semibold text-forest-900">Transférer entre Montréal et Québec</h3>
+            <p className="mt-1 text-sm text-muted">Le total ne change pas : le stock passe d&apos;un emplacement à l&apos;autre.</p>
+            <div className="mt-4">
+              <StockTransferForm variants={rows} />
+            </div>
+            </div>
           ) : (
             <p className="rounded-lg border border-line bg-surface p-5 text-sm text-muted">
               Seuls un gestionnaire ou un super administrateur peuvent modifier

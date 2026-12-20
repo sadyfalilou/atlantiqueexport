@@ -2636,6 +2636,73 @@ export async function saveRecipeAction(
 
 export type StockState = { status: "idle" | "saved" | "error"; message?: string };
 
+/** Identifiant d'un emplacement (MTL ou QC) ; null s'il n'existe pas. */
+async function locationIdByCode(
+  supabase: ReturnType<typeof createAdminClient>,
+  code: string,
+): Promise<string | null> {
+  const { data } = await supabase.from("stock_locations").select("id").eq("code", code).limit(1);
+  return (data?.[0]?.id as string | undefined) ?? null;
+}
+
+const stockTransfer = z.object({
+  variantId: z.uuid(),
+  from: z.enum(["MTL", "QC"]),
+  to: z.enum(["MTL", "QC"]),
+  quantity: z.string().trim().min(1),
+  reason: z.string().trim().max(200).optional(),
+});
+
+/** Déplace du stock d'un emplacement à l'autre. Le total ne change pas. */
+export async function transferStockAction(
+  _previous: StockState,
+  formData: FormData,
+): Promise<StockState> {
+  const member = await getStaffMember();
+  if (!member || !hasRole(member, "super_admin", "manager")) {
+    return { status: "error", message: "Vous n'avez pas les droits nécessaires." };
+  }
+
+  const parsed = stockTransfer.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: "error", message: "Formulaire incomplet." };
+  const input = parsed.data;
+  if (input.from === input.to) {
+    return { status: "error", message: "Choisissez deux emplacements différents." };
+  }
+  const quantity = Number.parseInt(input.quantity, 10);
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    return { status: "error", message: "Indiquez un nombre d'unités supérieur à zéro." };
+  }
+
+  const supabase = createAdminClient();
+  const [fromId, toId] = await Promise.all([
+    locationIdByCode(supabase, input.from),
+    locationIdByCode(supabase, input.to),
+  ]);
+  if (!fromId || !toId) return { status: "error", message: "Emplacement inconnu." };
+
+  const { error } = await supabase.rpc("transfer_stock", {
+    p_variant_id: input.variantId,
+    p_quantity: quantity,
+    p_from: fromId,
+    p_to: toId,
+    p_actor_id: member.userId,
+    p_reason: input.reason || null,
+  });
+  if (error) {
+    console.error("Transfert de stock refusé :", error);
+    return { status: "error", message: error.message };
+  }
+
+  await logAdminAction(member.userId, "stock.transfer", "product_variants", input.variantId, {
+    from: input.from,
+    to: input.to,
+    quantity,
+  });
+  revalidatePath("/admin/stocks");
+  return { status: "saved" };
+}
+
 const stockMovement = z.object({
   variantId: z.uuid(),
   // `reception` et `return` font entrer de la marchandise, `loss` en fait
@@ -2646,6 +2713,7 @@ const stockMovement = z.object({
   reason: z.string().trim().max(300).optional(),
   lotCode: z.string().trim().max(80).optional(),
   expiresAt: z.string().trim().max(10).optional(),
+  location: z.enum(["MTL", "QC"]).default("MTL"),
 });
 
 /**
@@ -2686,6 +2754,9 @@ export async function recordStockMovementAction(
     (input.movementType === "adjustment" && input.direction === "out");
 
   const supabase = createAdminClient();
+  const locationId = await locationIdByCode(supabase, input.location);
+  if (!locationId) return { status: "error", message: "Emplacement inconnu." };
+
   const { error } = await supabase.rpc("record_stock_movement", {
     p_variant_id: input.variantId,
     p_quantity_delta: negative ? -quantity : quantity,
@@ -2695,6 +2766,7 @@ export async function recordStockMovementAction(
     p_lot_code: input.movementType === "reception" ? input.lotCode || null : null,
     p_expires_at:
       input.movementType === "reception" && input.expiresAt ? input.expiresAt : null,
+    p_location_id: locationId,
   });
 
   if (error) {

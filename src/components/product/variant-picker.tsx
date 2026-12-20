@@ -112,6 +112,20 @@ export function VariantPicker({
 
       {/* La quantité maximale suit le format choisi : chaque variante a son
           propre stock. */}
+      {selected.availableByLocation && !preorderable ? (
+        <ul className="mt-4 space-y-1 text-sm">
+          {(["MTL", "QC"] as const).map((code) => {
+            const count = selected.availableByLocation?.[code] ?? 0;
+            const place = code === "MTL" ? t("placeMontreal") : t("placeQuebec");
+            return (
+              <li key={code} className={count > 0 ? "text-forest-900" : "font-semibold text-danger"}>
+                {count > 0 ? t("stockAt", { place, count }) : t("outAt", { place })}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
       {preorderable ? (
         <PreorderForm key={selected.id} productId={productId} variantId={selected.id} locale={locale} />
       ) : (

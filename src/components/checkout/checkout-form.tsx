@@ -467,6 +467,18 @@ export function CheckoutForm({
           <input name="fullName" required minLength={2} className={field} autoComplete="name" />
         </label>
 
+        <label className="block">
+          <span className="mb-1 block text-sm font-semibold text-forest-900">
+            {t("customerRegion")}
+          </span>
+          <select name="region" required defaultValue="" className={field}>
+            <option value="" disabled>{t("customerRegionPlaceholder")}</option>
+            <option value="quebec">{t("customerRegionQuebec")}</option>
+            <option value="montreal">{t("customerRegionMontreal")}</option>
+            <option value="rive_sud">{t("customerRegionRiveSud")}</option>
+          </select>
+        </label>
+
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-sm font-semibold text-forest-900">

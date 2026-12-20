@@ -135,7 +135,11 @@
     "noAllergens": "No declared allergens.",
     "provisionalPrice": "Demo price, not final.",
     "backToShop": "Back to the shop",
-    "unitPrice": "Price per kilo"
+    "unitPrice": "Price per kilo",
+    "stockAt": "{place}: {count} available",
+    "outAt": "Out of stock in {place}",
+    "placeMontreal": "Montreal",
+    "placeQuebec": "Quebec City"
   },
   "stock": {
     "in_stock": "In stock",
@@ -304,7 +308,12 @@
     "state": "State",
     "chooseRegion": "— Choose —",
     "shippingTo": "Shipping to {zone}: {fee}",
-    "outsideShipping": "We do not ship to this destination yet."
+    "outsideShipping": "We do not ship to this destination yet.",
+    "customerRegion": "Region",
+    "customerRegionPlaceholder": "Choose your region",
+    "customerRegionQuebec": "Quebec City",
+    "customerRegionMontreal": "Montreal",
+    "customerRegionRiveSud": "South Shore"
   },
   "orderConfirmation": {
     "title": "Thank you, your order is recorded",

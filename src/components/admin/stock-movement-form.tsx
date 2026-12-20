@@ -63,6 +63,16 @@ export function StockMovementForm({
         </select>
       </div>
 
+      <div className="flex flex-col gap-1.5">
+        <label className={labelClass} htmlFor="location">
+          Emplacement
+        </label>
+        <select id="location" name="location" defaultValue="MTL" className={field}>
+          <option value="MTL">Montréal</option>
+          <option value="QC">Québec</option>
+        </select>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <label className={labelClass} htmlFor="movementType">

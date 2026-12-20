@@ -27,6 +27,8 @@ const schema = z.object({
   email: z.email().max(254),
   phone: z.string().trim().max(40).optional(),
   fullName: z.string().trim().min(2).max(120),
+  // Région du client : détermine le stock qui servira sa commande.
+  region: z.enum(["quebec", "montreal", "rive_sud"]),
   slotId: z.uuid().optional().or(z.literal("")),
   pickupLocationId: z.uuid().optional().or(z.literal("")),
   line1: z.string().trim().max(160).optional(),
@@ -135,6 +137,7 @@ export async function placeOrderAction(
     address,
     notes: input.notes ?? null,
     customerName: input.fullName,
+    customerRegion: input.region,
   });
 
   if (!result.ok) {

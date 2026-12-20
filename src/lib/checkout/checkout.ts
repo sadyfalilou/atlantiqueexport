@@ -164,6 +164,8 @@ export interface PlaceOrderInput {
   userId?: string | null;
   /** Nom saisi au formulaire, gardé quel que soit le mode de réception. */
   customerName: string;
+  /** Région choisie par le client : quebec, montreal ou rive_sud. */
+  customerRegion: "quebec" | "montreal" | "rive_sud";
 }
 
 export type PlaceOrderResult =
@@ -208,7 +210,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   // ici ne doit pas faire échouer une commande déjà payable : on le consigne.
   const { error: nameError } = await supabase
     .from("orders")
-    .update({ customer_name: input.customerName.trim() })
+    .update({ customer_name: input.customerName.trim(), customer_region: input.customerRegion })
     .eq("order_number", row.order_number as string);
   if (nameError) console.error("Nom du client non enregistré :", nameError);
 

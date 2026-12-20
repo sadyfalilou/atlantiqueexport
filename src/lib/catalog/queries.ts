@@ -54,7 +54,7 @@ const PRODUCT_SELECT = `
   category:categories!products_category_id_fkey(slug),
   brand:brands!products_brand_id_fkey(slug),
   images:product_images(storage_path, alt_fr, alt_en, position, is_primary),
-  variants:product_variants(${VARIANT_COLUMNS}, stock:stock_levels(quantity_available))
+  variants:product_variants(${VARIANT_COLUMNS}, stock:stock_levels(quantity_available), locations:stock_location_levels(quantity_on_hand, quantity_reserved, location:stock_locations(code)))
 `;
 
 /**
@@ -100,10 +100,24 @@ function toVariant(row: Row): ProductVariant {
     minQty: (row.min_qty as number) ?? 1,
     stepQty: (row.step_qty as number) ?? 1,
     availableQuantity: readAvailability(row),
+    availableByLocation: readAvailabilityByLocation(row),
   };
 }
 
 /** PostgREST renvoie la relation tantôt en objet, tantôt en tableau. */
+/** Disponible à Montréal et à Québec, pour afficher la rupture par endroit. */
+function readAvailabilityByLocation(row: Row): { MTL: number; QC: number } {
+  const result = { MTL: 0, QC: 0 };
+  for (const level of (row.locations as Row[] | null) ?? []) {
+    const location = level.location as Row | null;
+    const code = location?.code as "MTL" | "QC" | undefined;
+    if (code === "MTL" || code === "QC") {
+      result[code] = (level.quantity_on_hand as number) - (level.quantity_reserved as number);
+    }
+  }
+  return result;
+}
+
 function readAvailability(row: Row): number {
   const stock = row.stock as Row | Row[] | null | undefined;
   const entry = Array.isArray(stock) ? stock[0] : stock;

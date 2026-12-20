@@ -88,6 +88,8 @@ export interface ProductVariant {
   priceIsProvisional?: boolean;
   /** Quantité disponible à la vente, calculée en base (détenu moins réservé). */
   availableQuantity?: number;
+  /** Disponible à chaque emplacement : Montréal et Québec. */
+  availableByLocation?: { MTL: number; QC: number };
   minQty: number;
   stepQty: number;
 }
