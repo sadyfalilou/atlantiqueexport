@@ -85,7 +85,7 @@ export async function Hero() {
         </div>
         <div
           aria-hidden="true"
-          className="w-[15%] shrink-0 bg-cover bg-center"
+          className="w-[15%] shrink-0 bg-[length:100%_auto] bg-repeat-y bg-top"
           style={{ backgroundImage: "url(/pagne-hero.webp)" }}
         />
       </div>
