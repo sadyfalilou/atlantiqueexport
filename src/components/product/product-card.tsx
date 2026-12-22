@@ -55,7 +55,7 @@ export function ProductCard({
   );
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-sm transition-shadow duration-200 hover:shadow-md focus-within:shadow-md">
+    <article className="group relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-sm transition-shadow duration-200 hover:shadow-md focus-within:shadow-md">
       <div className="relative aspect-[4/5] overflow-hidden bg-cream-100">
         <ProductImage
           src={product.imageUrl}
@@ -92,7 +92,7 @@ export function ProductCard({
           />
         </div>
 
-        <h3 className="font-sans text-base leading-snug font-semibold text-forest-900">
+        <h3 className="min-h-[2.75rem] font-sans text-base leading-snug font-semibold text-forest-900">
           <Link
             href={`/produit/${product.slug}`}
             className="after:absolute after:inset-0 after:content-['']"
@@ -103,7 +103,7 @@ export function ProductCard({
 
         <p className="text-xs text-muted">{variant.label[locale]}</p>
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto flex min-h-[4.5rem] flex-col justify-start pt-2">
           <PriceDisplay
             variant={variant}
             locale={locale}
