@@ -68,6 +68,7 @@ export function isViewerOnly(roles: StaffRole[]): boolean {
 export function canSeeSection(roles: StaffRole[], href: string): boolean {
   if (roles.length === 0) return false;
   if (href === "/admin/equipe") return roles.includes("super_admin");
+  if (href === "/admin/reglages") return roles.some((role) => role === "super_admin" || role === "manager");
   if (isViewerOnly(roles)) return VIEWER_SECTIONS.includes(href);
   return true;
 }

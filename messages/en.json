@@ -24,7 +24,7 @@
     "cartCount": "{count, plural, =0 {Empty cart} one {# item} other {# items}}"
   },
   "announcement": {
-    "text": "Pickup and local delivery · Shipment from Senegal in September"
+    "text": "Pickup and local delivery"
   },
   "home": {
     "hero": {

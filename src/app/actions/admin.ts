@@ -3488,3 +3488,48 @@ export async function updateOrderCityAction(
   const stock = stockCodeForCity(input.city) === "QC" ? "Québec" : "Montréal";
   return { status: "saved", message: `Ville enregistrée. Le stock vient maintenant de ${stock}.` };
 }
+
+export type SettingsState = { status: "idle" | "saved" | "error"; message?: string };
+
+const announcementInput = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, "Le texte ne peut pas être vide.")
+    .max(160, "Texte trop long (160 caractères au maximum)."),
+});
+
+/**
+ * Change le texte de la barre d'annonce, en français. L'anglais reste dans les
+ * messages de l'application.
+ */
+export async function updateAnnouncementAction(
+  _previous: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const member = await getStaffMember();
+  if (!member || !hasRole(member, "super_admin", "manager")) {
+    return { status: "error", message: "Vous n'avez pas les droits nécessaires." };
+  }
+
+  const parsed = announcementInput.safeParse({ text: formData.get("text") ?? "" });
+  if (!parsed.success) {
+    return { status: "error", message: parsed.error.issues[0]?.message ?? "Formulaire incomplet." };
+  }
+
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("site_settings")
+    .update({ announcement_fr: parsed.data.text })
+    .eq("id", true);
+  if (error) {
+    console.error("Texte de l'annonce non enregistré :", error.message);
+    return { status: "error", message: "Le texte n'a pas pu être enregistré. Réessayez." };
+  }
+
+  await logAdminAction(member.userId, "settings.announcement.update", "site_settings", null, {
+    text: parsed.data.text,
+  });
+  revalidatePath("/", "layout");
+  return { status: "saved", message: "Texte enregistré. Il apparaît sur le site dans un instant." };
+}

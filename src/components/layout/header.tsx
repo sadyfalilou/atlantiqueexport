@@ -7,12 +7,16 @@ import { CartBadge } from "@/components/cart/cart-badge";
 import { MegaMenu } from "@/components/layout/mega-menu";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
-import { getMegaMenuCategories } from "@/lib/catalog/queries";
+import { getMegaMenuCategories, getSiteSettings } from "@/lib/catalog/queries";
 import { SHOW_BRANDS } from "@/lib/features";
 import type { Locale } from "@/lib/types";
 
 export async function Header({ locale }: { locale: Locale }) {
   const t = await getTranslations();
+  const settings = await getSiteSettings();
+  // Le texte français se modifie depuis Réglages ; l'anglais reste dans les messages.
+  const announcement =
+    (locale === "fr" && settings.announcementFr) || t("announcement.text");
   const categories = await getMegaMenuCategories();
 
   const primaryLinks = [
@@ -28,7 +32,7 @@ export async function Header({ locale }: { locale: Locale }) {
     <header className="sticky top-0 z-40">
       <div className="bg-forest-900 text-cream-100">
         <Container>
-          <p className="py-2 text-center text-xs">{t("announcement.text")}</p>
+          <p className="py-2 text-center text-xs">{announcement}</p>
         </Container>
       </div>
 
@@ -114,6 +118,7 @@ export async function Header({ locale }: { locale: Locale }) {
           </div>
         </Container>
       </div>
+      <div aria-hidden="true" className="pagne-strip-h" />
     </header>
   );
 }

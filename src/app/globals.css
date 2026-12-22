@@ -8,46 +8,45 @@
    ========================================================================== */
 
 @theme {
-  /* --- Crème : arrière-plans ------------------------------------------- */
-  --color-cream-50: #fdf8f0;
-  --color-cream-100: #f7efe2;
-  --color-cream-200: #efe6d8;
-  --color-cream-300: #e3d7c4;
+  /* --- Crème : arrière-plans (papier de l'emballage Thiakri) ----------- */
+  --color-cream-50: #f9f1e3;
+  --color-cream-100: #f4e6d1;
+  --color-cream-200: #ebd4ac;
+  --color-cream-300: #dfc395;
 
   /* --- Vert forêt : navigation, titres, confiance -----------------------
-     forest-800 est le vert EXACT du logo (#145130), relevé sur le fichier
-     fourni par Atlantique Export. Il donne 9,34:1 avec du blanc : la barre
-     de navigation reprend donc la couleur de la marque sans compromis de
-     lisibilité. Les autres degrés en dérivent. */
-  --color-forest-50: #eaf2ed;
-  --color-forest-600: #2d7a54;
-  --color-forest-700: #1a6a3e;
-  --color-forest-800: #145130; /* couleur du logo — 8,83:1 sur crème */
-  --color-forest-900: #0b3a22; /* 12,09:1 sur crème */
+     forest-800 est le vert du pagne rabbal, relevé sur l'emballage Thiakri
+     (#1B371E). Il donne 13,0:1 avec du blanc. Les autres degrés en dérivent. */
+  --color-forest-50: #eef3ec;
+  --color-forest-600: #2f6b3a;
+  --color-forest-700: #244d2c;
+  --color-forest-800: #1b371e; /* vert du pagne — 11,6:1 sur crème */
+  --color-forest-900: #0e2415; /* 14,6:1 sur crème */
 
-  /* --- Orange mangue : appels à l'action -------------------------------
-     mango-500 est l'orange EXACT du logo (#F39100).
-     ATTENTION : le blanc dessus ne donne que 2,37:1 et échoue nettement.
-     L'orange de la marque ne porte donc QUE du texte vert foncé (5,88:1).
-     Pour un bouton à texte blanc, il faut descendre à mango-700. */
-  --color-mango-50: #fdf0e2;
-  --color-mango-500: #f39100; /* couleur du logo — texte forest-900 obligatoire */
+  /* --- Ocre : appels à l'action (ocre du pagne) ------------------------
+     mango-500 garde l'orange vif du logo : il ne porte QUE du texte vert foncé.
+     Pour un bouton à texte blanc, mango-700 (ocre) : 5,46:1. */
+  --color-mango-50: #fbf0dc;
+  --color-mango-500: #f39100; /* orange du logo — texte forest-900 obligatoire */
   --color-mango-600: #e8760d; /* décoratif seulement */
-  --color-mango-700: #c2540a; /* CTA — texte blanc (4,60:1) */
-  --color-mango-800: #a8460a; /* texte orange sur crème (5,60:1) */
+  --color-mango-700: #9a5a14; /* CTA — texte blanc (5,46:1) */
+  --color-mango-800: #8f5a1a; /* texte ocre sur crème (5,14:1) */
+
+  /* --- Rouge brun : accents du tissage ---------------------------------- */
+  --color-rust-700: #6b1b00; /* 10,5:1 sur crème */
 
   /* --- Bleu océan : poissons et produits de la mer ---------------------- */
   --color-ocean-50: #e8f1f5;
   --color-ocean-700: #14607a; /* 7,04:1 avec blanc */
 
-  /* --- Or : détails premium -------------------------------------------- */
-  --color-gold-400: #f7c948;
-  --color-gold-700: #8a6d1f; /* 4,63:1 sur crème */
+  /* --- Or du pagne : détails premium ------------------------------------ */
+  --color-gold-400: #deb351; /* or du tissage — texte forest-900 : 8,3:1 */
+  --color-gold-700: #7a5a12; /* 5,67:1 sur crème */
 
   /* --- Neutres et états ------------------------------------------------- */
-  --color-ink: #0f2e22;
+  --color-ink: #0e2415;
   --color-muted: #6b5d50; /* 6,01:1 sur crème */
-  --color-line: #e3d7c4; /* bordures décoratives */
+  --color-line: #dfc395; /* bordures décoratives */
   --color-line-strong: #8c7b66; /* bordures de champs — 3,86:1 */
   --color-success: #166534;
   --color-warning: #a8460a;
@@ -110,6 +109,29 @@
 }
 
 @layer utilities {
+  /* Panneau vertical : même motif tourné, sur toute la hauteur de la section. */
+  .pagne-panel {
+    width: 40px;
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='48' viewBox='0 0 40 48'><g transform='translate(40,0) rotate(90)'><rect width='48' height='40' fill='%231B371E'/><rect width='48' height='4' fill='%236B1B00'/><path d='M0 14 L12 4 L24 14 L36 4 L48 14 L48 19 L36 9 L24 19 L12 9 L0 19 Z' fill='%23F4E6D1'/><path d='M0 40 L12 26 L24 40 Z' fill='%239A5A14'/><path d='M24 40 L36 26 L48 40 Z' fill='%239A5A14'/><path d='M24 22 L30 28 L24 34 L18 28 Z' fill='%23DEB351'/></g></svg>");
+    background-size: 40px 48px;
+    background-repeat: repeat-y;
+  }
+
+  /* Bande fine en haut : photo de la bande tissée, tournée à l'horizontale. */
+  .pagne-strip-h {
+    height: 20px;
+    background-image: url("/bande-haut.png");
+    background-size: auto 20px;
+    background-repeat: repeat-x;
+  }
+
+  /* Grand panneau tissé : même motif agrandi, pour la maquette d'accueil. */
+  .pagne-panel-large {
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='48' viewBox='0 0 40 48'><g transform='translate(40,0) rotate(90)'><rect width='48' height='40' fill='%231B371E'/><rect width='48' height='4' fill='%236B1B00'/><path d='M0 14 L12 4 L24 14 L36 4 L48 14 L48 19 L36 9 L24 19 L12 9 L0 19 Z' fill='%23F4E6D1'/><path d='M0 40 L12 26 L24 40 Z' fill='%239A5A14'/><path d='M24 40 L36 26 L48 40 Z' fill='%239A5A14'/><path d='M24 22 L30 28 L24 34 L18 28 Z' fill='%23DEB351'/></g></svg>");
+    background-size: 80px 96px;
+    background-repeat: repeat;
+  }
+
   /* Lien d'évitement : visible seulement au clavier. */
   .skip-link {
     position: absolute;

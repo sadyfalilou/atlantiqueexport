@@ -543,13 +543,15 @@ export async function getRecipeBySlug(slug: string) {
  */
 export async function getSiteSettings(): Promise<{
   allowProvisionalPrices: boolean;
+  announcementFr: string | null;
 }> {
   const supabase = createCatalogClient();
   const rows = unwrap<Row[]>(
-    await supabase.from("site_settings").select("allow_provisional_prices").limit(1),
+    await supabase.from("site_settings").select("allow_provisional_prices, announcement_fr").limit(1),
   );
   return {
     allowProvisionalPrices: Boolean(rows[0]?.allow_provisional_prices),
+    announcementFr: (rows[0]?.announcement_fr as string | null) ?? null,
   };
 }
 

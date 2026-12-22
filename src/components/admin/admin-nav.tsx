@@ -89,6 +89,7 @@ const GROUPS: Array<{ label: string; items: Item[] }> = [
     label: "Contenu",
     items: [
       { href: "/admin/pages", label: "Pages", icon: "pages" },
+      { href: "/admin/reglages", label: "Réglages", icon: "pages" },
       { href: "/admin/recettes", label: "Recettes", icon: "recipes" },
     ],
   },
