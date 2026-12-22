@@ -388,7 +388,7 @@
     "resetTitle": "Mot de passe oublié",
     "resetSubtitle": "Indiquez votre adresse : si un compte y est rattaché, vous recevrez un lien pour choisir un nouveau mot de passe.",
     "resetSend": "Envoyer le lien",
-    "resetSent": "Si un compte est rattaché à cette adresse, le lien est parti. Il expire dans une heure. Pensez à regarder dans vos indésirables.",
+    "resetSent": "Si un compte est rattaché à cette adresse, le lien est parti. Il expire dans 48 heures. Pensez à regarder dans vos indésirables.",
     "newPasswordTitle": "Choisir un nouveau mot de passe",
     "accountTitle": "Mon compte",
     "signOut": "Se déconnecter",

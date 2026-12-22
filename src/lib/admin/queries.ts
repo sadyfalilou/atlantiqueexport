@@ -47,7 +47,7 @@ export interface AdminOrder {
 const ORDER_SELECT = `
   id, order_number, email, phone, status, payment_status, fulfillment_method,
   subtotal_cents, delivery_fee_cents, total_cents, placed_at, delivery_notes,
-  delivery_address, customer_name, sold_by,
+  delivery_address, customer_name, sold_by, city,
   slot:delivery_slots(slot_date, start_time, end_time),
   zone:delivery_zones(name),
   pickup:pickup_locations(name, address),
@@ -58,7 +58,7 @@ const ORDER_SELECT = `
 const ORDER_SELECT_INNER_SLOT = `
   id, order_number, email, phone, status, payment_status, fulfillment_method,
   subtotal_cents, delivery_fee_cents, total_cents, placed_at, delivery_notes,
-  delivery_address, customer_name, sold_by,
+  delivery_address, customer_name, sold_by, city,
   slot:delivery_slots!inner(slot_date, start_time, end_time),
   zone:delivery_zones(name),
   pickup:pickup_locations(name, address),
@@ -100,11 +100,12 @@ function toOrder(row: Row): AdminOrder {
         }
       : null,
     zoneName: (zone?.name as string | undefined) ?? null,
-    // Ville de la commande : celle du point de ramassage, ou celle de l'adresse de livraison.
+    // Ville enregistrée sur la commande ; sinon celle du point de ramassage, ou de l'adresse de livraison.
     city:
-      row.fulfillment_method === "pickup"
+      (row.city as string | null) ??
+      (row.fulfillment_method === "pickup"
         ? (pickupAddress?.city ?? null)
-        : (deliveryAddress?.city ?? null),
+        : (deliveryAddress?.city ?? null)),
     items: ((row.items as Row[] | null) ?? []).map((item) => ({
       variantId: (item.variant_id as string | null) ?? null,
       name: item.product_name_snapshot as string,

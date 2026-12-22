@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { stockCodeForCity } from "@/lib/admin/order-city";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   createSessionClient,
@@ -3171,14 +3172,16 @@ export type TeamState = {
  * adresse connue se cache au-delà, la création qui suit échouera proprement
  * avec « déjà inscrite » plutôt que de dérouler toute la clientèle.
  */
-async function findUserIdByEmail(email: string): Promise<string | null> {
+async function findUserByEmail(
+  email: string,
+): Promise<{ id: string; lastSignInAt: string | null } | null> {
   const supabase = createAdminClient();
 
   for (let page = 1; page <= 10; page += 1) {
     const { data } = await supabase.auth.admin.listUsers({ page, perPage: 200 });
     const users = data?.users ?? [];
     const found = users.find((user) => (user.email ?? "").toLowerCase() === email);
-    if (found) return found.id;
+    if (found) return { id: found.id, lastSignInAt: found.last_sign_in_at ?? null };
     if (users.length < 200) return null;
   }
 
@@ -3222,7 +3225,7 @@ async function sendStaffInvite(email: string): Promise<boolean> {
     type: "staff_invite",
     recipientEmail: email,
     locale: "fr",
-    data: { recipientName: null, inviteLink: link, expiresIn: "60 minutes" },
+    data: { recipientName: null, inviteLink: link, expiresIn: "48 heures" },
   });
 
   return queued !== null;
@@ -3255,7 +3258,8 @@ export async function addStaffMemberAction(
   const email = parsed.data.email.trim().toLowerCase();
   const supabase = createAdminClient();
 
-  let userId = await findUserIdByEmail(email);
+  const existing = await findUserByEmail(email);
+  let userId = existing?.id ?? null;
   let created = false;
 
   if (!userId) {
@@ -3296,16 +3300,33 @@ export async function addStaffMemberAction(
 
   revalidatePath("/admin/equipe");
 
-  if (!created) return { status: "saved", message: "Rôle accordé." };
+  // Une personne qui existe déjà et qui ne s'est jamais connectée n'a pas
+  // d'autre moyen d'arriver ici qu'une invitation : elle en reçoit une
+  // nouvelle, même si son compte date d'une invitation précédente expirée.
+  // Une personne qui s'est déjà connectée garde son mot de passe et reçoit
+  // seulement le rôle.
+  const neverSignedIn = !created && existing !== null && existing.lastSignInAt === null;
+
+  if (!created && !neverSignedIn) return { status: "saved", message: "Rôle accordé." };
 
   // L'invitation part après le rôle : un courriel qui annonce un accès que la
   // base n'aurait finalement pas accordé serait pire que pas de courriel.
   const invited = await sendStaffInvite(email);
 
+  if (!created) {
+    return {
+      status: "saved",
+      message: invited
+        ? `Rôle accordé. Une nouvelle invitation part vers ${email} (valable 48 heures).`
+        : "Rôle accordé, mais l'invitation n'est pas partie. Dites-lui d'aller sur " +
+          "l'écran de connexion et de cliquer « Mot de passe oublié ? ».",
+    };
+  }
+
   return {
     status: "created",
     message: invited
-      ? `Compte créé. L'invitation part vers ${email} : cette personne y choisira son mot de passe.`
+      ? `Compte créé. L'invitation part vers ${email} : cette personne y choisira son mot de passe (valable 48 heures).`
       : "Compte créé, mais l'invitation n'est pas partie. Dites-lui d'aller sur " +
         "l'écran de connexion et de cliquer « Mot de passe oublié ? ».",
   };
@@ -3391,4 +3412,79 @@ export async function revokeStaffAccessAction(formData: FormData): Promise<void>
 
   await logAdminAction(member.userId, "staff.revoke", "staff_roles", userId.data);
   revalidatePath("/admin/equipe");
+}
+
+export type CityState = { status: "idle" | "saved" | "error"; message?: string };
+
+const cityInput = z.object({
+  orderId: z.uuid(),
+  city: z
+    .string()
+    .trim()
+    .min(2, "La ville doit compter au moins 2 caractères.")
+    .max(80, "Ville trop longue (80 caractères au maximum)."),
+});
+
+/**
+ * Change la ville d'une commande en cours. Le stock de la commande est déplacé
+ * vers l'emplacement de la nouvelle ville (Québec ou Montréal) dans la même
+ * transaction : si le stock manque à la nouvelle ville, rien ne change.
+ */
+export async function updateOrderCityAction(
+  _previous: CityState,
+  formData: FormData,
+): Promise<CityState> {
+  const member = await getStaffMember();
+  if (!member || !hasRole(member, "super_admin", "manager")) {
+    return { status: "error", message: "Vous n'avez pas les droits nécessaires." };
+  }
+
+  const parsed = cityInput.safeParse({
+    orderId: formData.get("orderId"),
+    city: formData.get("city") ?? "",
+  });
+  if (!parsed.success) {
+    return { status: "error", message: parsed.error.issues[0]?.message ?? "Formulaire incomplet." };
+  }
+  const input = parsed.data;
+
+  const supabase = createAdminClient();
+  const { data: order } = await supabase
+    .from("orders")
+    .select("order_number, city")
+    .eq("id", input.orderId)
+    .limit(1)
+    .maybeSingle();
+  if (!order) return { status: "error", message: "Commande introuvable." };
+
+  const previous = (order.city as string | null) ?? "";
+  if (previous === input.city) return { status: "saved", message: "Aucune modification." };
+
+  const { error } = await supabase.rpc("set_order_city", {
+    p_order_id: input.orderId,
+    p_city: input.city,
+  });
+  if (error) {
+    console.error("Changement de ville refusé :", error.message);
+    // Les messages de la base sont rédigés pour l'équipe (commande terminée, stock insuffisant).
+    const known = ["22023", "P0001", "P0002"].includes(error.code ?? "");
+    return {
+      status: "error",
+      message: known
+        ? error.message
+        : "La ville n'a pas pu être changée. Réessayez, et prévenez si le problème continue.",
+    };
+  }
+
+  await logAdminAction(member.userId, "order.city.update", "orders", input.orderId, {
+    from: previous || null,
+    to: input.city,
+  });
+
+  revalidatePath(`/admin/commandes/${order.order_number}`);
+  revalidatePath("/admin/commandes");
+  revalidatePath("/admin/stocks");
+
+  const stock = stockCodeForCity(input.city) === "QC" ? "Québec" : "Montréal";
+  return { status: "saved", message: `Ville enregistrée. Le stock vient maintenant de ${stock}.` };
 }

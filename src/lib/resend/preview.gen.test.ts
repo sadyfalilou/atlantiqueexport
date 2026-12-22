@@ -56,12 +56,12 @@ const samples: Record<string, Record<string, unknown>> = {
   password_reset: {
     recipientName: "Awa Diop",
     resetLink: "https://atlantiqueexport.com/fr/mot-de-passe",
-    expiresIn: "60 minutes",
+    expiresIn: "48 heures",
   },
   staff_invite: {
     recipientName: null,
     inviteLink: "https://atlantiqueexport.com/auth/callback?code=exemple",
-    expiresIn: "60 minutes",
+    expiresIn: "48 heures",
   },
 };
 

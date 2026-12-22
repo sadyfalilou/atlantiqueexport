@@ -388,7 +388,7 @@
     "resetTitle": "Forgotten password",
     "resetSubtitle": "Enter your address: if an account is attached to it, you will receive a link to choose a new password.",
     "resetSend": "Send the link",
-    "resetSent": "If an account is attached to this address, the link is on its way. It expires in one hour. Remember to check your spam folder.",
+    "resetSent": "If an account is attached to this address, the link is on its way. It expires in 48 hours. Remember to check your spam folder.",
     "newPasswordTitle": "Choose a new password",
     "accountTitle": "My account",
     "signOut": "Sign out",

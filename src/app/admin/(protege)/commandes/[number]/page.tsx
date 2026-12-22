@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { OrderCustomerForm } from "@/components/admin/order-customer-form";
+import { OrderCityForm } from "@/components/admin/order-city-form";
 import { DeleteOrderButton } from "@/components/admin/order-delete-button";
 import { OrderItemsForm } from "@/components/admin/order-items-form";
 import { notFound } from "next/navigation";
@@ -199,6 +200,18 @@ export default async function AdminOrderPage({
               notes={order.notes}
               soldBy={order.soldBy}
             />
+          </section>
+
+          <section className="rounded-lg border border-line bg-surface p-5">
+            <h2 className="font-display text-lg font-semibold text-forest-900">Ville</h2>
+            {canEditItems && editable ? (
+              <OrderCityForm orderId={order.id} city={order.city} />
+            ) : (
+              <p className="mt-3 text-sm text-forest-900">
+                {order.city ?? "—"}
+                <span className="block text-xs text-muted">Commande terminée : la ville ne se modifie plus.</span>
+              </p>
+            )}
           </section>
 
           <section className="rounded-lg border border-line bg-surface p-5">

@@ -88,7 +88,7 @@ export default async function AdminTeamPage() {
         </h2>
         <p className="mt-1 text-sm text-muted">
           Si la personne n&apos;a pas encore de compte, il est créé et une invitation
-          lui part aussitôt : elle y choisit son mot de passe, valable une heure.
+          lui part aussitôt : elle y choisit son mot de passe, valable 48 heures.
           Aucun mot de passe n&apos;est jamais fabriqué ni envoyé. Si elle a déjà un
           compte sur le site, elle garde le sien et reçoit simplement le rôle.
         </p>

@@ -195,7 +195,7 @@ export async function requestPasswordResetAction(
       type: "password_reset",
       recipientEmail: email.data,
       locale,
-      data: { recipientName: null, resetLink: link, expiresIn: "60 minutes" },
+      data: { recipientName: null, resetLink: link, expiresIn: "48 heures" },
     });
   }
 
