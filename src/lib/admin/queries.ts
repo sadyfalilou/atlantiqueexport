@@ -32,6 +32,7 @@ export interface AdminOrder {
   soldBy: string | null;
   slot: { date: string; startTime: string; endTime: string } | null;
   zoneName: string | null;
+  city: string | null;
   items: Array<{
     variantId: string | null;
     name: string;
@@ -49,6 +50,7 @@ const ORDER_SELECT = `
   delivery_address, customer_name, sold_by,
   slot:delivery_slots(slot_date, start_time, end_time),
   zone:delivery_zones(name),
+  pickup:pickup_locations(name, address),
   items:order_items(variant_id, product_name_snapshot, sku_snapshot, unit_label_snapshot,
                     quantity, unit_price_cents, line_total_cents)
 `;
@@ -59,6 +61,7 @@ const ORDER_SELECT_INNER_SLOT = `
   delivery_address, customer_name, sold_by,
   slot:delivery_slots!inner(slot_date, start_time, end_time),
   zone:delivery_zones(name),
+  pickup:pickup_locations(name, address),
   items:order_items(variant_id, product_name_snapshot, sku_snapshot, unit_label_snapshot,
                     quantity, unit_price_cents, line_total_cents)
 `;
@@ -66,6 +69,9 @@ const ORDER_SELECT_INNER_SLOT = `
 function toOrder(row: Row): AdminOrder {
   const slot = row.slot as Row | null;
   const zone = row.zone as Row | null;
+  const pickup = row.pickup as Row | null;
+  const pickupAddress = (pickup?.address as Record<string, string> | null) ?? null;
+  const deliveryAddress = (row.delivery_address as Record<string, string> | null) ?? null;
 
   return {
     id: row.id as string,
@@ -94,6 +100,11 @@ function toOrder(row: Row): AdminOrder {
         }
       : null,
     zoneName: (zone?.name as string | undefined) ?? null,
+    // Ville de la commande : celle du point de ramassage, ou celle de l'adresse de livraison.
+    city:
+      row.fulfillment_method === "pickup"
+        ? (pickupAddress?.city ?? null)
+        : (deliveryAddress?.city ?? null),
     items: ((row.items as Row[] | null) ?? []).map((item) => ({
       variantId: (item.variant_id as string | null) ?? null,
       name: item.product_name_snapshot as string,
