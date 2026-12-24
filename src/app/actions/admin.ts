@@ -127,6 +127,9 @@ export async function confirmInteracPaymentAction(formData: FormData): Promise<v
     .update({ payment_status: "paid", status: "confirmed" })
     .eq("id", order.id);
 
+  // Virement reçu : la marchandise est vendue, le stock sort maintenant.
+  await sellOrderStock(supabase, order.id);
+
   await logAdminAction(member.userId, "interac.confirm", "orders", order.id, {
     order_number: order.order_number,
     amount_cents: order.total_cents,
@@ -330,18 +333,30 @@ const RELEASED_STATUSES = ["cancelled", "refunded", "expired"];
  * Sans cela, une commande livrée reste « réservée » pour toujours et le stock
  * affiché est faux.
  */
-async function settleOrderStock(
+/** Vrai si le stock de la commande est déjà sorti (paiement confirmé ou livraison). */
+async function hasStockSold(
   supabase: ReturnType<typeof createAdminClient>,
   orderId: string,
-  previous: string | null,
-  next: string,
+): Promise<boolean> {
+  const { data } = await supabase
+    .from("stock_movements")
+    .select("id")
+    .eq("order_id", orderId)
+    .eq("movement_type", "sale")
+    .limit(1);
+  return (data ?? []).length > 0;
+}
+
+/**
+ * Retire le stock vendu de chaque article. Appelé à la confirmation du
+ * virement : la marchandise est payée, elle ne doit plus apparaître disponible.
+ * Sans effet si le stock est déjà sorti, pour ne jamais le retirer deux fois.
+ */
+async function sellOrderStock(
+  supabase: ReturnType<typeof createAdminClient>,
+  orderId: string,
 ): Promise<void> {
-  const becomesSold = SOLD_STATUSES.includes(next) && !SOLD_STATUSES.includes(previous ?? "");
-  const becomesReleased =
-    RELEASED_STATUSES.includes(next) &&
-    !SOLD_STATUSES.includes(previous ?? "") &&
-    !RELEASED_STATUSES.includes(previous ?? "");
-  if (!becomesSold && !becomesReleased) return;
+  if (await hasStockSold(supabase, orderId)) return;
 
   const { data: lines } = await supabase
     .from("order_items")
@@ -349,7 +364,79 @@ async function settleOrderStock(
     .eq("order_id", orderId);
 
   for (const line of (lines ?? []) as Array<{ variant_id: string; quantity: number }>) {
-    const { error } = await supabase.rpc(becomesSold ? "consume_stock" : "release_stock", {
+    const { error } = await supabase.rpc("consume_stock", {
+      p_variant_id: line.variant_id,
+      p_quantity: line.quantity,
+      p_order_id: orderId,
+    });
+    if (error) console.error("Vente de stock refusée :", error);
+  }
+}
+
+/**
+ * Rend au stock ce qui était sorti pour une commande annulée après paiement,
+ * au même emplacement que la vente d'origine.
+ */
+async function returnSoldStock(
+  supabase: ReturnType<typeof createAdminClient>,
+  orderId: string,
+  actorId: string,
+): Promise<void> {
+  const { data: sales } = await supabase
+    .from("stock_movements")
+    .select("variant_id, location_id, quantity_delta")
+    .eq("order_id", orderId)
+    .eq("movement_type", "sale");
+
+  for (const sale of (sales ?? []) as Array<{
+    variant_id: string;
+    location_id: string | null;
+    quantity_delta: number;
+  }>) {
+    const { error } = await supabase.rpc("record_stock_movement", {
+      p_variant_id: sale.variant_id,
+      p_quantity_delta: -sale.quantity_delta,
+      p_movement_type: "return",
+      p_actor_id: actorId,
+      p_reason: "Commande annulée après paiement : stock rendu",
+      p_location_id: sale.location_id,
+    });
+    if (error) console.error("Retour de stock refusé :", error);
+  }
+}
+
+/**
+ * Met le stock d'une commande à jour selon son nouveau statut :
+ * - livrée : sans effet si le stock est déjà sorti au paiement ; sinon il sort ici ;
+ * - annulée, remboursée ou expirée : la réservation est rendue, ou le stock
+ *   déjà vendu est rendu si le paiement avait été confirmé.
+ */
+async function settleOrderStock(
+  supabase: ReturnType<typeof createAdminClient>,
+  orderId: string,
+  previous: string | null,
+  next: string,
+  actorId: string,
+): Promise<void> {
+  const becomesSold = SOLD_STATUSES.includes(next) && !SOLD_STATUSES.includes(previous ?? "");
+  const becomesReleased =
+    RELEASED_STATUSES.includes(next) &&
+    !SOLD_STATUSES.includes(previous ?? "") &&
+    !RELEASED_STATUSES.includes(previous ?? "");
+  if (becomesSold) return sellOrderStock(supabase, orderId);
+  if (!becomesReleased) return;
+
+  if (await hasStockSold(supabase, orderId)) {
+    return returnSoldStock(supabase, orderId, actorId);
+  }
+
+  const { data: lines } = await supabase
+    .from("order_items")
+    .select("variant_id, quantity")
+    .eq("order_id", orderId);
+
+  for (const line of (lines ?? []) as Array<{ variant_id: string; quantity: number }>) {
+    const { error } = await supabase.rpc("release_stock", {
       p_variant_id: line.variant_id,
       p_quantity: line.quantity,
       p_order_id: orderId,
@@ -519,6 +606,7 @@ export async function updateOrderStatusAction(formData: FormData): Promise<void>
     parsed.data.orderId,
     previous?.[0]?.status ?? null,
     parsed.data.status,
+    member.userId,
   );
 
   await logAdminAction(member.userId, "order.status", "orders", parsed.data.orderId, {
