@@ -382,24 +382,35 @@ async function returnSoldStock(
   orderId: string,
   actorId: string,
 ): Promise<void> {
-  const { data: sales } = await supabase
+  // Net vendu par format et emplacement : les ventes sont négatives, et les
+  // retours faits lors d'une modification d'articles sont positifs.
+  const { data: moves } = await supabase
     .from("stock_movements")
     .select("variant_id, location_id, quantity_delta")
     .eq("order_id", orderId)
-    .eq("movement_type", "sale");
+    .in("movement_type", ["sale", "return"]);
 
-  for (const sale of (sales ?? []) as Array<{
+  const net = new Map<string, { variant_id: string; location_id: string | null; qty: number }>();
+  for (const m of (moves ?? []) as Array<{
     variant_id: string;
     location_id: string | null;
     quantity_delta: number;
   }>) {
+    const key = `${m.variant_id}|${m.location_id ?? ""}`;
+    const entry = net.get(key) ?? { variant_id: m.variant_id, location_id: m.location_id, qty: 0 };
+    entry.qty += m.quantity_delta;
+    net.set(key, entry);
+  }
+
+  for (const entry of net.values()) {
+    if (entry.qty >= 0) continue;
     const { error } = await supabase.rpc("record_stock_movement", {
-      p_variant_id: sale.variant_id,
-      p_quantity_delta: -sale.quantity_delta,
+      p_variant_id: entry.variant_id,
+      p_quantity_delta: -entry.qty,
       p_movement_type: "return",
       p_actor_id: actorId,
       p_reason: "Commande annulée après paiement : stock rendu",
-      p_location_id: sale.location_id,
+      p_location_id: entry.location_id,
     });
     if (error) console.error("Retour de stock refusé :", error);
   }
