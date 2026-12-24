@@ -30,11 +30,17 @@ export function formatUnitPrice(
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Fuseau de la boutique : un horodatage s'affiche à l'heure de Montréal, quel que soit le serveur. */
+const STORE_TIMEZONE = "America/Montreal";
+
 /**
  * Une chaîne « AAAA-MM-JJ » est interprétée par JavaScript comme minuit UTC.
  * Formatée dans le fuseau de Montréal (UTC-4/-5), elle reculait d'un jour :
  * un arrivage annoncé le 18 s'affichait le 17. On force donc UTC pour les
- * dates sans heure, et on garde le fuseau local pour les horodatages réels.
+ * dates sans heure.
+ *
+ * Un horodatage réel (créé à 19 h à Montréal, soit minuit UTC) s'affiche dans
+ * le fuseau de la boutique, et non dans celui du serveur, qui est en UTC.
  */
 export function formatDate(date: string | Date, locale: string = "fr"): string {
   const isDateOnly = typeof date === "string" && DATE_ONLY.test(date);
@@ -43,6 +49,6 @@ export function formatDate(date: string | Date, locale: string = "fr"): string {
     day: "numeric",
     month: "long",
     year: "numeric",
-    ...(isDateOnly ? { timeZone: "UTC" } : {}),
+    timeZone: isDateOnly ? "UTC" : STORE_TIMEZONE,
   }).format(typeof date === "string" ? new Date(date) : date);
 }
