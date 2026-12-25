@@ -3,11 +3,11 @@ import type { FulfillmentMethod, TemperatureClass } from "@/lib/types";
 /**
  * Compatibilité entre chaîne du froid et mode de réception.
  *
- * C'est une règle sanitaire, pas une préférence d'affichage : un produit
- * surgelé ne doit jamais partir par colis ordinaire. La matrice est
- * volontairement isolée ici pour être testable, et sera portée en base
- * (colonne `allowed_temperature_classes`) au lot 6 afin d'être modifiable
- * sans redéploiement.
+ * Les produits frais et réfrigérés ne partent pas par colis. Les surgelés
+ * peuvent maintenant partir par expédition (décision de l'exploitant). La
+ * matrice est isolée ici pour être testable, et sera portée en base (colonne
+ * `allowed_temperature_classes`) au lot 6 afin d'être modifiable sans
+ * redéploiement.
  */
 export const METHODS_BY_TEMPERATURE: Record<
   TemperatureClass,
@@ -16,7 +16,7 @@ export const METHODS_BY_TEMPERATURE: Record<
   ambient: ["pickup", "local_delivery", "shipping"],
   fresh: ["pickup", "local_delivery"],
   refrigerated: ["pickup", "local_delivery"],
-  frozen: ["pickup", "local_delivery"],
+  frozen: ["pickup", "local_delivery", "shipping"],
 };
 
 export const ALL_METHODS: FulfillmentMethod[] = [

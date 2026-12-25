@@ -131,11 +131,16 @@ describe("fulfillmentOptions", () => {
     expect(options.every((o) => o.available)).toBe(true);
   });
 
-  it("refuse l'expédition dès qu'un surgelé est présent, et le dit", () => {
-    const options = fulfillmentOptions([at("ambient"), at("frozen")]);
+  it("bloque l'expédition à cause d'un produit frais, et le dit", () => {
+    const options = fulfillmentOptions([at("ambient"), at("fresh")]);
     const shipping = options.find((o) => o.method === "shipping");
     expect(shipping?.available).toBe(false);
-    expect(shipping?.blockedBy).toBe("frozen");
+    expect(shipping?.blockedBy).toBe("fresh");
+  });
+
+  it("autorise l'expédition d'un produit surgelé", () => {
+    const options = fulfillmentOptions([at("ambient"), at("frozen")]);
+    expect(options.find((o) => o.method === "shipping")?.available).toBe(true);
   });
 
   it("laisse le ramassage toujours possible", () => {

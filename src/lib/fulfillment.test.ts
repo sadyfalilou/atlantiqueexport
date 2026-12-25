@@ -10,10 +10,11 @@ describe("availableMethods", () => {
     ]);
   });
 
-  it("retire l'expédition postale dès qu'un produit surgelé est présent", () => {
+  it("autorise l'expédition pour un produit surgelé", () => {
     expect(availableMethods(["ambient", "frozen"])).toEqual([
       "pickup",
       "local_delivery",
+      "shipping",
     ]);
   });
 
@@ -45,16 +46,13 @@ describe("availableMethods", () => {
 });
 
 describe("blockingTemperature", () => {
-  it("désigne le surgelé comme cause du blocage de l'expédition", () => {
-    expect(blockingTemperature(["ambient", "frozen"], "shipping")).toBe("frozen");
-  });
-
-  it("cite la contrainte la plus forte quand plusieurs s'appliquent", () => {
-    expect(blockingTemperature(["fresh", "frozen"], "shipping")).toBe("frozen");
+  it("désigne le frais comme cause du blocage de l'expédition", () => {
+    expect(blockingTemperature(["ambient", "fresh"], "shipping")).toBe("fresh");
   });
 
   it("ne signale rien lorsque le mode est disponible", () => {
     expect(blockingTemperature(["ambient"], "shipping")).toBeNull();
+    expect(blockingTemperature(["frozen"], "shipping")).toBeNull();
     expect(blockingTemperature(["frozen"], "pickup")).toBeNull();
   });
 });
