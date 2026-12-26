@@ -55,10 +55,10 @@ export default async function AdminStockPage({
   // Détail par emplacement : disponible = détenu − réservé, à chaque endroit.
   const { data: locationLevels } = await supabase
     .from("stock_location_levels")
-    .select("variant_id, quantity_on_hand, quantity_reserved, location:stock_locations(code)")
+    .select("variant_id, quantity_on_hand, quantity_reserved, opening_quantity, location:stock_locations(code)")
     .limit(5000);
-  type Scope = { onHand: number; reserved: number };
-  const EMPTY_SCOPE: Scope = { onHand: 0, reserved: 0 };
+  type Scope = { onHand: number; reserved: number; opening: number };
+  const EMPTY_SCOPE: Scope = { onHand: 0, reserved: 0, opening: 0 };
   const byLocation = new Map<string, { MTL: Scope; QC: Scope }>();
   for (const level of (locationLevels ?? []) as Row[]) {
     const location = level.location as Row | null;
@@ -70,6 +70,7 @@ export default async function AdminStockPage({
     entry[code] = {
       onHand: level.quantity_on_hand as number,
       reserved: level.quantity_reserved as number,
+      opening: (level.opening_quantity as number) ?? 0,
     };
     byLocation.set(level.variant_id as string, entry);
   }
@@ -86,6 +87,8 @@ export default async function AdminStockPage({
       label: (variant?.label_fr as string) ?? "",
       name: (product?.name_fr as string) ?? "",
       onHand: scope ? scope.onHand : (row.quantity_on_hand as number),
+      // Départ : le stock de départ de l'emplacement affiché, ou la somme des deux.
+      opening: scope ? scope.opening : loc.MTL.opening + loc.QC.opening,
       sold: soldByVariant.get(id) ?? 0,
       montreal: loc.MTL.onHand - loc.MTL.reserved,
       quebec: loc.QC.onHand - loc.QC.reserved,
@@ -175,6 +178,7 @@ export default async function AdminStockPage({
           <thead className="border-b border-line text-left text-xs tracking-wide text-muted uppercase">
             <tr>
               <th scope="col" className="px-4 py-3">Produit</th>
+              <th scope="col" className="px-4 py-3 text-right">Départ</th>
               <th scope="col" className="px-4 py-3 text-right">Détenu</th>
               {lieu ? null : <th scope="col" className="px-4 py-3 text-right">Vendu</th>}
               <th scope="col" className="px-4 py-3 text-right">Réservé</th>
@@ -187,7 +191,7 @@ export default async function AdminStockPage({
           <tbody className="divide-y divide-line">
             {held.length === 0 ? (
               <tr>
-                <td colSpan={lieu ? 5 : 8} className="px-4 py-8 text-center text-muted">
+                <td colSpan={lieu ? 6 : 9} className="px-4 py-8 text-center text-muted">
                   Aucun format ne correspond à cette recherche.
                 </td>
               </tr>
@@ -202,6 +206,7 @@ export default async function AdminStockPage({
                       {row.label} · {row.sku}
                     </span>
                   </td>
+                  <td className="tabular px-4 py-3 text-right text-muted">{row.opening}</td>
                   <td className="tabular px-4 py-3 text-right">{row.onHand}</td>
                   {lieu ? null : <td className="tabular px-4 py-3 text-right">{row.sold}</td>}
                   <td className="tabular px-4 py-3 text-right text-muted">
