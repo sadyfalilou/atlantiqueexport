@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { productImageUrl } from "@/lib/catalog/queries";
 import type { StaffRole } from "@/lib/admin/roles";
+import { stockCodeForCity } from "@/lib/admin/order-city";
 
 /**
  * Lectures de l'administration.
@@ -33,6 +34,8 @@ export interface AdminOrder {
   slot: { date: string; startTime: string; endTime: string } | null;
   zoneName: string | null;
   city: string | null;
+  /** Emplacement qui sert la commande : Montréal ou Québec. */
+  stockCode: "MTL" | "QC";
   items: Array<{
     variantId: string | null;
     name: string;
@@ -50,7 +53,7 @@ const ORDER_SELECT = `
   delivery_address, customer_name, sold_by, city,
   slot:delivery_slots(slot_date, start_time, end_time),
   zone:delivery_zones(name),
-  pickup:pickup_locations(name, address),
+  pickup:pickup_locations(name, address, stock:stock_locations(code)),
   items:order_items(variant_id, product_name_snapshot, sku_snapshot, unit_label_snapshot,
                     quantity, unit_price_cents, line_total_cents)
 `;
@@ -61,10 +64,29 @@ const ORDER_SELECT_INNER_SLOT = `
   delivery_address, customer_name, sold_by, city,
   slot:delivery_slots!inner(slot_date, start_time, end_time),
   zone:delivery_zones(name),
-  pickup:pickup_locations(name, address),
+  pickup:pickup_locations(name, address, stock:stock_locations(code)),
   items:order_items(variant_id, product_name_snapshot, sku_snapshot, unit_label_snapshot,
                     quantity, unit_price_cents, line_total_cents)
 `;
+
+/**
+ * Emplacement qui sert une commande, comme `location_of_order` en base : la
+ * ville enregistrée prime, puis le point de ramassage, puis le code postal G.
+ */
+function orderStockCode(
+  row: Row,
+  pickup: Row | null,
+  deliveryAddress: Record<string, string> | null,
+): "MTL" | "QC" {
+  const city = row.city as string | null;
+  if (city) return stockCodeForCity(city);
+  if (row.fulfillment_method === "pickup") {
+    const stock = pickup?.stock as Row | null;
+    return (stock?.code as "MTL" | "QC" | undefined) ?? "MTL";
+  }
+  const postal = String(deliveryAddress?.postalCode ?? "").toUpperCase();
+  return row.fulfillment_method === "shipping" && postal.startsWith("G") ? "QC" : "MTL";
+}
 
 function toOrder(row: Row): AdminOrder {
   const slot = row.slot as Row | null;
@@ -100,6 +122,7 @@ function toOrder(row: Row): AdminOrder {
         }
       : null,
     zoneName: (zone?.name as string | undefined) ?? null,
+    stockCode: orderStockCode(row, pickup, deliveryAddress),
     // Ville enregistrée sur la commande ; sinon celle du point de ramassage, ou de l'adresse de livraison.
     city:
       (row.city as string | null) ??

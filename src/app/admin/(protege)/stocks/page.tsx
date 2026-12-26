@@ -27,6 +27,8 @@ export default async function AdminStockPage({
 }) {
   const params = await searchParams;
   const query = typeof params.q === "string" ? params.q : "";
+  // Vue d'un seul emplacement : seules ses colonnes s'affichent.
+  const lieu = params.lieu === "quebec" ? "QC" : params.lieu === "montreal" ? "MTL" : null;
 
   const supabase = createAdminClient();
   const { data } = await supabase
@@ -55,29 +57,42 @@ export default async function AdminStockPage({
     .from("stock_location_levels")
     .select("variant_id, quantity_on_hand, quantity_reserved, location:stock_locations(code)")
     .limit(5000);
-  const byLocation = new Map<string, { MTL: number; QC: number }>();
+  type Scope = { onHand: number; reserved: number };
+  const EMPTY_SCOPE: Scope = { onHand: 0, reserved: 0 };
+  const byLocation = new Map<string, { MTL: Scope; QC: Scope }>();
   for (const level of (locationLevels ?? []) as Row[]) {
     const location = level.location as Row | null;
     const code = (location?.code as "MTL" | "QC" | undefined) ?? "MTL";
-    const entry = byLocation.get(level.variant_id as string) ?? { MTL: 0, QC: 0 };
-    entry[code] = (level.quantity_on_hand as number) - (level.quantity_reserved as number);
+    const entry = byLocation.get(level.variant_id as string) ?? {
+      MTL: EMPTY_SCOPE,
+      QC: EMPTY_SCOPE,
+    };
+    entry[code] = {
+      onHand: level.quantity_on_hand as number,
+      reserved: level.quantity_reserved as number,
+    };
     byLocation.set(level.variant_id as string, entry);
   }
 
   const allRows = ((data ?? []) as Row[]).map((row) => {
     const variant = row.variant as Row | null;
     const product = variant?.product as Row | null;
+    const id = (variant?.id as string) ?? "";
+    const loc = byLocation.get(id) ?? { MTL: EMPTY_SCOPE, QC: EMPTY_SCOPE };
+    const scope = lieu ? loc[lieu] : null;
     return {
-      variantId: (variant?.id as string) ?? "",
+      variantId: id,
       sku: (variant?.sku as string) ?? "",
       label: (variant?.label_fr as string) ?? "",
       name: (product?.name_fr as string) ?? "",
-      onHand: row.quantity_on_hand as number,
-      sold: soldByVariant.get((variant?.id as string) ?? "") ?? 0,
-      montreal: byLocation.get((variant?.id as string) ?? "")?.MTL ?? 0,
-      quebec: byLocation.get((variant?.id as string) ?? "")?.QC ?? 0,
-      reserved: row.quantity_reserved as number,
-      available: row.quantity_available as number,
+      onHand: scope ? scope.onHand : (row.quantity_on_hand as number),
+      sold: soldByVariant.get(id) ?? 0,
+      montreal: loc.MTL.onHand - loc.MTL.reserved,
+      quebec: loc.QC.onHand - loc.QC.reserved,
+      reserved: scope ? scope.reserved : (row.quantity_reserved as number),
+      available: scope
+        ? scope.onHand - scope.reserved
+        : (row.quantity_available as number),
       threshold: row.low_stock_threshold as number,
     };
   });
@@ -87,7 +102,10 @@ export default async function AdminStockPage({
     (a, b) => a.name.localeCompare(b.name, "fr") || a.label.localeCompare(b.label, "fr"),
   );
   const rows = sorted.filter((row) => matches(query, row.name, row.label, row.sku));
-  const low = rows.filter((row) => row.available <= row.threshold).length;
+  // Le tableau ne montre que les formats détenus. Les formulaires gardent tous
+  // les formats, pour pouvoir réceptionner un format épuisé.
+  const held = rows.filter((row) => row.onHand > 0);
+  const low = held.filter((row) => row.available <= row.threshold).length;
 
   const [member, movements] = await Promise.all([
     getStaffMember(),
@@ -136,8 +154,9 @@ export default async function AdminStockPage({
             Stocks
           </h1>
           <p className="mt-1 text-sm text-muted">
-            {query ? `${rows.length} sur ${allRows.length}` : `${allRows.length}`} format
-            {allRows.length > 1 ? "s" : ""} suivi{allRows.length > 1 ? "s" : ""}
+            {lieu ? (lieu === "QC" ? "Stock de Québec · " : "Stock de Montréal · ") : ""}
+            {held.length} format{held.length > 1 ? "s" : ""} détenu{held.length > 1 ? "s" : ""}
+            {allRows.length > held.length ? ` (${allRows.length - held.length} épuisé${allRows.length - held.length > 1 ? "s" : ""} masqué${allRows.length - held.length > 1 ? "s" : ""})` : ""}
             {low > 0 ? ` — ${low} sous le seuil d'alerte` : ""}
           </p>
         </div>
@@ -145,29 +164,35 @@ export default async function AdminStockPage({
         <ListFilter placeholder="Produit, format, code…" label="Rechercher un format" />
       </div>
 
+      <nav className="mt-4 flex flex-wrap gap-2 text-sm">
+        <ScopeLink href="/admin/stocks" active={!lieu}>Tous</ScopeLink>
+        <ScopeLink href="/admin/stocks?lieu=montreal" active={lieu === "MTL"}>Montréal</ScopeLink>
+        <ScopeLink href="/admin/stocks?lieu=quebec" active={lieu === "QC"}>Québec</ScopeLink>
+      </nav>
+
       <div className="mt-6 overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full min-w-[42rem] text-sm">
           <thead className="border-b border-line text-left text-xs tracking-wide text-muted uppercase">
             <tr>
               <th scope="col" className="px-4 py-3">Produit</th>
               <th scope="col" className="px-4 py-3 text-right">Détenu</th>
-              <th scope="col" className="px-4 py-3 text-right">Vendu</th>
+              {lieu ? null : <th scope="col" className="px-4 py-3 text-right">Vendu</th>}
               <th scope="col" className="px-4 py-3 text-right">Réservé</th>
               <th scope="col" className="px-4 py-3 text-right">Disponible</th>
-              <th scope="col" className="px-4 py-3 text-right">Dispo Montréal</th>
-              <th scope="col" className="px-4 py-3 text-right">Dispo Québec</th>
+              {lieu ? null : <th scope="col" className="px-4 py-3 text-right">Dispo Montréal</th>}
+              {lieu ? null : <th scope="col" className="px-4 py-3 text-right">Dispo Québec</th>}
               <th scope="col" className="px-4 py-3 text-right">Seuil</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {rows.length === 0 ? (
+            {held.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-muted">
+                <td colSpan={lieu ? 5 : 8} className="px-4 py-8 text-center text-muted">
                   Aucun format ne correspond à cette recherche.
                 </td>
               </tr>
             ) : null}
-            {rows.map((row) => {
+            {held.map((row) => {
               const isLow = row.available <= row.threshold;
               return (
                 <tr key={row.sku} className={isLow ? "bg-mango-50" : undefined}>
@@ -178,7 +203,7 @@ export default async function AdminStockPage({
                     </span>
                   </td>
                   <td className="tabular px-4 py-3 text-right">{row.onHand}</td>
-                  <td className="tabular px-4 py-3 text-right">{row.sold}</td>
+                  {lieu ? null : <td className="tabular px-4 py-3 text-right">{row.sold}</td>}
                   <td className="tabular px-4 py-3 text-right text-muted">
                     {row.reserved}
                   </td>
@@ -196,8 +221,8 @@ export default async function AdminStockPage({
                       row.available
                     )}
                   </td>
-                  <td className="tabular px-4 py-3 text-right">{row.montreal}</td>
-                  <td className="tabular px-4 py-3 text-right">{row.quebec}</td>
+                  {lieu ? null : <td className="tabular px-4 py-3 text-right">{row.montreal}</td>}
+                  {lieu ? null : <td className="tabular px-4 py-3 text-right">{row.quebec}</td>}
                   <td className="px-4 py-3 text-right">
                     {canEdit ? (
                       <StockThresholdForm
@@ -302,5 +327,29 @@ export default async function AdminStockPage({
         )}
       </section>
     </div>
+  );
+}
+
+function ScopeLink({
+  href,
+  active,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={
+        active
+          ? "inline-flex min-h-9 items-center rounded-md bg-forest-800 px-3 font-semibold text-cream-50"
+          : "inline-flex min-h-9 items-center rounded-md border border-line bg-surface px-3 text-forest-900 hover:bg-cream-100"
+      }
+    >
+      {children}
+    </a>
   );
 }

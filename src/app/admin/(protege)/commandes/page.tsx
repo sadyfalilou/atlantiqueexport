@@ -29,6 +29,8 @@ export default async function AdminOrdersPage({
   const toPrepare = status === "a-preparer";
   // « En attente » : commandes qui attendent encore le paiement.
   const waiting = status === "en-attente";
+  // Emplacement qui sert la commande : Québec ou Montréal.
+  const lieu = params.lieu === "quebec" || params.lieu === "montreal" ? params.lieu : undefined;
 
   // Les tuiles « aujourd'hui » du tableau de bord mènent ici. La date est
   // recalculée côté serveur et non reçue du lien : un paramètre trafiqué ne
@@ -57,6 +59,7 @@ export default async function AdminOrdersPage({
   // Les commandes en attente de paiement restent en haut, quel que soit le
   // filtre. Le tri est stable : l'ordre par date est conservé dans chaque groupe.
   const orders = found
+    .filter((order) => (lieu ? order.stockCode === (lieu === "quebec" ? "QC" : "MTL") : true))
     .filter((order) => matches(query, order.orderNumber, order.email, order.phone))
     .sort(
       (a, b) =>
@@ -99,6 +102,12 @@ export default async function AdminOrdersPage({
           </Filter>
           <Filter href="/admin/commandes?statut=en-attente" active={waiting}>
             En attente
+          </Filter>
+          <Filter href="/admin/commandes?lieu=quebec" active={lieu === "quebec"}>
+            Québec
+          </Filter>
+          <Filter href="/admin/commandes?lieu=montreal" active={lieu === "montreal"}>
+            Montréal
           </Filter>
         </nav>
       </div>
