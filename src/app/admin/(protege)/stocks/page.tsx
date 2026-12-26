@@ -55,10 +55,28 @@ export default async function AdminStockPage({
   // Détail par emplacement : disponible = détenu − réservé, à chaque endroit.
   const { data: locationLevels } = await supabase
     .from("stock_location_levels")
-    .select("variant_id, quantity_on_hand, quantity_reserved, opening_quantity, location:stock_locations(code)")
+    .select("variant_id, location_id, quantity_on_hand, quantity_reserved, opening_quantity, location:stock_locations(code)")
     .limit(5000);
-  type Scope = { onHand: number; reserved: number; opening: number };
-  const EMPTY_SCOPE: Scope = { onHand: 0, reserved: 0, opening: 0 };
+  // Ajouts : marchandise entrée après le départ, par emplacement : réceptions
+  // et transferts reçus. Les corrections, les retours et les mouvements de test
+  // ne comptent pas comme des ajouts.
+  const { data: inflows } = await supabase
+    .from("stock_movements")
+    .select("variant_id, location_id, quantity_delta, movement_type, reason")
+    .in("movement_type", ["reception", "transfer"])
+    .gt("quantity_delta", 0)
+    .not("location_id", "is", null)
+    .limit(10000);
+  const addedByScope = new Map<string, number>();
+  for (const move of (inflows ?? []) as Row[]) {
+    const reason = String(move.reason ?? "");
+    if (reason.startsWith("Stock de départ") || /^test/i.test(reason)) continue;
+    const key = `${move.variant_id}|${move.location_id}`;
+    addedByScope.set(key, (addedByScope.get(key) ?? 0) + (move.quantity_delta as number));
+  }
+
+  type Scope = { onHand: number; reserved: number; opening: number; added: number };
+  const EMPTY_SCOPE: Scope = { onHand: 0, reserved: 0, opening: 0, added: 0 };
   const byLocation = new Map<string, { MTL: Scope; QC: Scope }>();
   for (const level of (locationLevels ?? []) as Row[]) {
     const location = level.location as Row | null;
@@ -67,10 +85,12 @@ export default async function AdminStockPage({
       MTL: EMPTY_SCOPE,
       QC: EMPTY_SCOPE,
     };
+    const added = addedByScope.get(`${level.variant_id}|${level.location_id}`) ?? 0;
     entry[code] = {
       onHand: level.quantity_on_hand as number,
       reserved: level.quantity_reserved as number,
       opening: (level.opening_quantity as number) ?? 0,
+      added,
     };
     byLocation.set(level.variant_id as string, entry);
   }
@@ -89,6 +109,7 @@ export default async function AdminStockPage({
       onHand: scope ? scope.onHand : (row.quantity_on_hand as number),
       // Départ : le stock de départ de l'emplacement affiché, ou la somme des deux.
       opening: scope ? scope.opening : loc.MTL.opening + loc.QC.opening,
+      added: scope ? scope.added : loc.MTL.added + loc.QC.added,
       sold: soldByVariant.get(id) ?? 0,
       montreal: loc.MTL.onHand - loc.MTL.reserved,
       quebec: loc.QC.onHand - loc.QC.reserved,
@@ -173,12 +194,37 @@ export default async function AdminStockPage({
         <ScopeLink href="/admin/stocks?lieu=quebec" active={lieu === "QC"}>Québec</ScopeLink>
       </nav>
 
-      <div className="mt-6 overflow-x-auto rounded-lg border border-line bg-surface">
+      <details className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm">
+        <summary className="cursor-pointer font-semibold text-forest-900">Légende des colonnes</summary>
+        <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
+          <dt className="font-semibold text-forest-900">Produit</dt>
+          <dd className="text-muted">Le format, avec son code (SKU). Une ligne par format.</dd>
+          <dt className="font-semibold text-forest-900">Départ</dt>
+          <dd className="text-muted">Le stock au moment de l&apos;inventaire de départ. Il ne change pas avec les ventes ni les transferts.</dd>
+          <dt className="font-semibold text-forest-900">Ajouts</dt>
+          <dd className="text-muted">Les nouvelles réceptions et les transferts reçus depuis l&apos;inventaire de départ.</dd>
+          <dt className="font-semibold text-forest-900">Détenu</dt>
+          <dd className="text-muted">Les unités physiquement en stock, après les ventes et les sorties.</dd>
+          <dt className="font-semibold text-forest-900">Vendu</dt>
+          <dd className="text-muted">Le total des unités vendues depuis le début, tous emplacements confondus.</dd>
+          <dt className="font-semibold text-forest-900">Réservé</dt>
+          <dd className="text-muted">Les unités promises à des commandes pas encore livrées ni payées en totalité.</dd>
+          <dt className="font-semibold text-forest-900">Disponible</dt>
+          <dd className="text-muted">Ce qui peut encore être vendu : Détenu − Réservé. Une alerte apparaît quand il descend sous le seuil.</dd>
+          <dt className="font-semibold text-forest-900">Dispo Montréal, Dispo Québec</dt>
+          <dd className="text-muted">Le disponible à chaque emplacement. Masquées dans les vues Montréal et Québec.</dd>
+          <dt className="font-semibold text-forest-900">Seuil</dt>
+          <dd className="text-muted">Le disponible en dessous duquel le format est signalé à réapprovisionner.</dd>
+        </dl>
+      </details>
+
+      <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full min-w-[42rem] text-sm">
           <thead className="border-b border-line text-left text-xs tracking-wide text-muted uppercase">
             <tr>
               <th scope="col" className="px-4 py-3">Produit</th>
               <th scope="col" className="px-4 py-3 text-right">Départ</th>
+              <th scope="col" className="px-4 py-3 text-right">Ajouts</th>
               <th scope="col" className="px-4 py-3 text-right">Détenu</th>
               {lieu ? null : <th scope="col" className="px-4 py-3 text-right">Vendu</th>}
               <th scope="col" className="px-4 py-3 text-right">Réservé</th>
@@ -191,7 +237,7 @@ export default async function AdminStockPage({
           <tbody className="divide-y divide-line">
             {held.length === 0 ? (
               <tr>
-                <td colSpan={lieu ? 6 : 9} className="px-4 py-8 text-center text-muted">
+                <td colSpan={lieu ? 7 : 10} className="px-4 py-8 text-center text-muted">
                   Aucun format ne correspond à cette recherche.
                 </td>
               </tr>
@@ -207,6 +253,7 @@ export default async function AdminStockPage({
                     </span>
                   </td>
                   <td className="tabular px-4 py-3 text-right text-muted">{row.opening}</td>
+                  <td className="tabular px-4 py-3 text-right">{row.added}</td>
                   <td className="tabular px-4 py-3 text-right">{row.onHand}</td>
                   {lieu ? null : <td className="tabular px-4 py-3 text-right">{row.sold}</td>}
                   <td className="tabular px-4 py-3 text-right text-muted">
