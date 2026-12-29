@@ -40,12 +40,14 @@ export function PriceForm({
       <input type="hidden" name="productId" value={productId} />
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full min-w-[40rem] text-sm">
+        <table className="w-full min-w-[52rem] text-sm">
           <thead className="border-b border-line text-left text-xs tracking-wide text-muted uppercase">
             <tr>
               <th scope="col" className="px-4 py-3">Format</th>
               <th scope="col" className="px-4 py-3 text-right">Prix de vente</th>
               <th scope="col" className="px-4 py-3 text-right">Prix barré</th>
+              <th scope="col" className="px-4 py-3 text-right">Prix de solde</th>
+              <th scope="col" className="px-4 py-3 text-center">En solde</th>
               <th scope="col" className="px-4 py-3 text-right">Prix de gros</th>
               <th scope="col" className="px-4 py-3 text-right">Stock</th>
             </tr>
@@ -92,6 +94,30 @@ export function PriceForm({
                 </td>
                 <td className="px-4 py-3 text-right">
                   <label>
+                    <span className="sr-only">Prix de solde pour {variant.sku}</span>
+                    <input
+                      name={`sale-${variant.id}`}
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="—"
+                      defaultValue={toDollars(variant.salePriceCents)}
+                      className={cell}
+                    />
+                  </label>
+                </td>
+                <td className="px-4 py-3 text-center">
+                  <label className="inline-flex items-center gap-2 text-sm text-forest-900">
+                    <input
+                      name={`onsale-${variant.id}`}
+                      type="checkbox"
+                      defaultChecked={variant.isOnSale}
+                      className="size-5 accent-mango-700"
+                    />
+                    <span className="sr-only">En solde pour {variant.sku}</span>
+                  </label>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <label>
                     <span className="sr-only">Prix de gros pour {variant.sku}</span>
                     <input
                       name={`wholesale-${variant.id}`}
@@ -113,8 +139,9 @@ export function PriceForm({
       </div>
 
       <p className="mt-3 text-sm text-muted">
-        Laissez le prix barré vide s&apos;il n&apos;y a pas de promotion. Enregistrer retire
-        la mention « prix de démonstration ».
+        Laissez le prix barré vide s&apos;il n&apos;y a pas de promotion. Pour un solde, cochez
+        « En solde » et saisissez le prix de solde : c&apos;est lui que le client paie, le prix
+        de vente reste affiché barré. Enregistrer retire la mention « prix de démonstration ».
       </p>
 
       <div className="mt-5 flex flex-wrap items-center gap-4">

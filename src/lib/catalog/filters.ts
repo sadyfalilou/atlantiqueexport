@@ -1,4 +1,5 @@
 import type { Product, ProductVariant, TemperatureClass } from "@/lib/types";
+import { currentPriceCents, isOnSale } from "@/lib/catalog/sale";
 
 /**
  * Filtres et tri du catalogue.
@@ -33,6 +34,8 @@ export interface CatalogFilters {
   brand?: string;
   temperatures: TemperatureClass[];
   onlyPromo: boolean;
+  /** Soldes : seulement les produits dont un format est en solde. */
+  onlySale: boolean;
   onlyNew: boolean;
   minPriceCents?: number;
   maxPriceCents?: number;
@@ -45,6 +48,7 @@ export const PARAM = {
   brand: "marque",
   temperature: "temperature",
   promo: "promo",
+  sale: "solde",
   isNew: "nouveau",
   minPrice: "prix-min",
   maxPrice: "prix-max",
@@ -77,6 +81,7 @@ export function parseFilters(params: SearchParams): CatalogFilters {
       TEMPERATURES.includes(t as TemperatureClass),
     ),
     onlyPromo: params[PARAM.promo] === "1",
+    onlySale: params[PARAM.sale] === "1",
     onlyNew: params[PARAM.isNew] === "1",
     minPriceCents: parsePrice(params[PARAM.minPrice] as string),
     maxPriceCents: parsePrice(params[PARAM.maxPrice] as string),
@@ -129,6 +134,7 @@ export function countActiveFilters(filters: CatalogFilters): number {
     (filters.brand ? 1 : 0) +
     filters.temperatures.length +
     (filters.onlyPromo ? 1 : 0) +
+    (filters.onlySale ? 1 : 0) +
     (filters.onlyNew ? 1 : 0) +
     (filters.minPriceCents !== undefined ? 1 : 0) +
     (filters.maxPriceCents !== undefined ? 1 : 0)
@@ -141,7 +147,7 @@ export function countActiveFilters(filters: CatalogFilters): number {
 
 export function entryVariant(product: Product): ProductVariant {
   return product.variants.reduce((cheapest, current) =>
-    current.retailPriceCents < cheapest.retailPriceCents ? current : cheapest,
+    currentPriceCents(current) < currentPriceCents(cheapest) ? current : cheapest,
   );
 }
 
@@ -164,6 +170,7 @@ export function applyFilters(
   const filtered = products.filter((product) => {
     if (product.variants.length === 0) return false;
     if (filters.onlyPromo && !hasPromotion(product)) return false;
+    if (filters.onlySale && !product.variants.some((v) => isOnSale(v))) return false;
     if (filters.onlyNew && !product.isNew) return false;
 
     // Un produit entre dans la fourchette dès qu'UN de ses formats y entre,
@@ -171,7 +178,7 @@ export function applyFilters(
     // 25 $ ne renverrait rien alors que plusieurs sacs d'un kilo dépassent ce
     // montant : leur sachet de 500 g, lui, est en dessous.
     const withinRange = product.variants.some((variant) => {
-      const price = variant.retailPriceCents;
+      const price = currentPriceCents(variant);
       if (filters.minPriceCents !== undefined && price < filters.minPriceCents) {
         return false;
       }

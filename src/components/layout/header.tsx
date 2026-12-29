@@ -46,6 +46,7 @@ export async function Header({ locale }: { locale: Locale }) {
               categories={categories}
               locale={locale}
               links={[{ href: "/boutique", label: t("nav.shop") }, ...primaryLinks]}
+              footer={<LocaleSwitcher locale={locale} label={t("common.language")} />}
               labels={{
                 open: t("nav.openMenu"),
                 close: t("nav.close"),

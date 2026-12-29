@@ -62,9 +62,19 @@ export async function FilterPanel({
         <ul className="mt-3 space-y-0.5">
           <li>
             <FilterLink
-              href={`/boutique${buildQuery(params, { [PARAM.category]: null })}`}
-              selected={!filters.category}
+              href={`/boutique${buildQuery(params, { [PARAM.category]: null, [PARAM.sale]: null })}`}
+              selected={!filters.category && !filters.onlySale}
               label={t("allCategories")}
+            />
+          </li>
+          <li>
+            <FilterLink
+              href={`/boutique${buildQuery(params, {
+                [PARAM.category]: null,
+                [PARAM.sale]: filters.onlySale ? null : "1",
+              })}`}
+              selected={filters.onlySale}
+              label={t("onSale")}
             />
           </li>
           {categories.map((category) => {

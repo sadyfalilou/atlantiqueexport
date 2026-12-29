@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { AddToCartForm } from "@/components/cart/add-to-cart-form";
 import { PreorderForm } from "@/components/product/preorder-form";
 import { formatPrice, formatUnitPrice } from "@/lib/utils";
+import { currentPriceCents, isOnSale } from "@/lib/catalog/sale";
 import type { Locale, ProductVariant } from "@/lib/types";
 
 /**
@@ -35,17 +36,31 @@ export function VariantPicker({
 
   // Sans prix fixé (ou produit en arrivage), pas de prix au kilo non plus.
   const priceHidden = preorderable || selected.retailPriceCents <= 0;
+  // Prix au kilo : celui du format de référence (le plus grand format à poids
+  // fixe), le même que sur la carte. Il ne change pas selon le format choisi.
+  const reference =
+    variants
+      .filter((v) => v.netWeightG && v.netWeightG > 0)
+      .reduce<ProductVariant | undefined>(
+        (largest, current) =>
+          !largest || (current.netWeightG ?? 0) > (largest.netWeightG ?? 0) ? current : largest,
+        undefined,
+      ) ?? selected;
   const unitPrice = (() => {
     if (priceHidden) return null;
-    if (selected.isVariableWeight) {
-      return `${formatPrice(selected.pricePerKgCents ?? 0, locale)}/kg`;
+    if (reference.isVariableWeight) {
+      return `${formatPrice(reference.pricePerKgCents ?? 0, locale)}/kg`;
     }
-    return formatUnitPrice(selected.retailPriceCents, selected.netWeightG, locale);
+    return formatUnitPrice(currentPriceCents(reference), reference.netWeightG, locale);
   })();
 
+  // En solde : le prix barré est le prix de détail. Sinon, le prix barré d'une promotion.
+  const onSale = isOnSale(selected);
   const hasDeal =
-    selected.compareAtPriceCents != null &&
-    selected.compareAtPriceCents > selected.retailPriceCents;
+    onSale ||
+    (selected.compareAtPriceCents != null &&
+      selected.compareAtPriceCents > selected.retailPriceCents);
+  const crossedCents = onSale ? selected.retailPriceCents : (selected.compareAtPriceCents ?? 0);
 
   return (
     <div>
@@ -82,7 +97,7 @@ export function VariantPicker({
       <div className="mt-6 flex flex-wrap items-baseline gap-3">
         {!priceHidden ? (
           <span className="tabular font-display text-[2rem] font-semibold text-forest-900">
-            {formatPrice(selected.retailPriceCents, locale)}
+            {formatPrice(currentPriceCents(selected), locale)}
           </span>
         ) : (
           <span className="font-display text-[1.5rem] font-semibold text-forest-800">
@@ -91,7 +106,12 @@ export function VariantPicker({
         )}
         {hasDeal ? (
           <span className="tabular text-lg text-muted line-through">
-            {formatPrice(selected.compareAtPriceCents ?? 0, locale)}
+            {formatPrice(crossedCents, locale)}
+          </span>
+        ) : null}
+        {onSale && !priceHidden ? (
+          <span className="rounded-sm bg-mango-700 px-2 py-1 text-sm font-semibold text-white">
+            {t("onSale")}
           </span>
         ) : null}
         {unitPrice ? (

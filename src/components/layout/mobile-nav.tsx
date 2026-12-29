@@ -20,11 +20,14 @@ export function MobileNav({
   locale,
   links,
   labels,
+  footer,
 }: {
   categories: Category[];
   locale: Locale;
   links: NavLink[];
   labels: { open: string; close: string; categories: string; account: string };
+  /** Contenu du bas du tiroir, par exemple le choix de la langue. */
+  footer?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -129,6 +132,9 @@ export function MobileNav({
                 ))}
               </ul>
             </nav>
+            {footer ? (
+              <div className="border-t border-forest-700 px-4 py-4">{footer}</div>
+            ) : null}
           </div>
         </div>
       ) : null}

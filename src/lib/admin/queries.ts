@@ -323,6 +323,8 @@ export interface AdminVariant {
   label: string;
   retailPriceCents: number;
   compareAtPriceCents: number | null;
+  salePriceCents: number | null;
+  isOnSale: boolean;
   wholesalePriceCents: number | null;
   priceIsProvisional: boolean;
   isActive: boolean;
@@ -379,6 +381,7 @@ const ADMIN_PRODUCT_SELECT = `
   images:product_images(id, storage_path, alt_fr, alt_en, position, is_primary),
   variants:product_variants(
     id, sku, label_fr, retail_price_cents, compare_at_price_cents,
+    sale_price_cents, is_on_sale,
     wholesale_price_cents, price_is_provisional, is_active, position,
     stock:stock_levels(quantity_available)
   )
@@ -397,6 +400,8 @@ function toAdminProduct(row: Row): AdminProduct {
         label: (variant.label_fr as string) ?? "",
         retailPriceCents: variant.retail_price_cents as number,
         compareAtPriceCents: (variant.compare_at_price_cents as number | null) ?? null,
+        salePriceCents: (variant.sale_price_cents as number | null) ?? null,
+        isOnSale: Boolean(variant.is_on_sale),
         wholesalePriceCents: (variant.wholesale_price_cents as number | null) ?? null,
         priceIsProvisional: Boolean(variant.price_is_provisional),
         isActive: variant.is_active !== false,

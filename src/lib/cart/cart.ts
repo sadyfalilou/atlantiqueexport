@@ -9,6 +9,7 @@ import {
   type CartTotals,
 } from "@/lib/cart/pricing";
 import { hasApprovedBusinessAccount } from "@/lib/supabase/account";
+import { isOnSale } from "@/lib/catalog/sale";
 import { productImageUrl } from "@/lib/catalog/queries";
 import type { TemperatureClass } from "@/lib/types";
 
@@ -127,7 +128,7 @@ export async function getCart(): Promise<Cart> {
       `id, quantity, variant_id,
        variant:product_variants(
          id, label_fr, label_en, retail_price_cents, wholesale_price_cents,
-         compare_at_price_cents,
+         compare_at_price_cents, sale_price_cents, is_on_sale,
          price_is_provisional, net_weight_g, is_active,
          product:products(
            slug, name_fr, name_en, temperature_class, published_at,
@@ -168,8 +169,18 @@ export async function getCart(): Promise<Cart> {
     const stockRow = Array.isArray(stock) ? stock[0] : stock;
 
     const retailPriceCents = variant.retail_price_cents as number;
-    const unitPriceCents = effectiveUnitPrice(
+    // Le prix de solde remplace le prix de détail comme prix de base ; le
+    // tarif professionnel s'applique ensuite par-dessus, comme avant.
+    const onSale = isOnSale({
       retailPriceCents,
+      salePriceCents: (variant.sale_price_cents as number | null) ?? null,
+      isOnSale: Boolean(variant.is_on_sale),
+    });
+    const listPriceCents = onSale
+      ? (variant.sale_price_cents as number)
+      : retailPriceCents;
+    const unitPriceCents = effectiveUnitPrice(
+      listPriceCents,
       (variant.wholesale_price_cents as number | null) ?? null,
       isWholesale,
     );
@@ -193,9 +204,12 @@ export async function getCart(): Promise<Cart> {
       // Le prix barré d'une promotion n'a pas de sens face au tarif de gros :
       // l'écart montré au professionnel est celui avec le prix public, pas
       // avec un prix de référence auquel il n'achète de toute façon pas.
+      // En solde, le prix barré est le prix de détail.
       compareAtPriceCents: isWholesale
         ? null
-        : ((variant.compare_at_price_cents as number | null) ?? null),
+        : onSale
+          ? retailPriceCents
+          : ((variant.compare_at_price_cents as number | null) ?? null),
       quantity: row.quantity as number,
       netWeightG: (variant.net_weight_g as number | null) ?? null,
       availableQuantity: (stockRow?.quantity_available as number | undefined) ?? 0,

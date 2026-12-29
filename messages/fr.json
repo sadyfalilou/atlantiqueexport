@@ -139,7 +139,8 @@
     "stockAt": "{place} : {count} disponible(s)",
     "outAt": "Rupture à {place}",
     "placeMontreal": "Montréal",
-    "placeQuebec": "Québec"
+    "placeQuebec": "Québec",
+    "onSale": "En solde"
   },
   "stock": {
     "in_stock": "En stock",
@@ -222,7 +223,8 @@
       "prix-croissant": "Prix croissant",
       "prix-decroissant": "Prix décroissant",
       "promotions": "Promotions"
-    }
+    },
+    "onSale": "Soldes"
   },
   "cart": {
     "title": "Panier",

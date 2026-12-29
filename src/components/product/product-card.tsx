@@ -6,6 +6,7 @@ import { ProductImage } from "@/components/shared/product-image";
 import { PriceDisplay } from "@/components/product/price-display";
 import { getEntryVariant, getReferenceVariant } from "@/lib/catalog/queries";
 import { isPreorderable } from "@/lib/catalog/preorder";
+import { isOnSale } from "@/lib/catalog/sale";
 import type { Locale, Product, StockStatus, TemperatureClass } from "@/lib/types";
 
 const temperatureVariant: Record<
@@ -53,6 +54,7 @@ export function ProductCard({
       v.compareAtPriceCents != null &&
       v.compareAtPriceCents > v.retailPriceCents,
   );
+  const hasSale = product.variants.some((v) => isOnSale(v));
 
   return (
     <article className="group relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-sm transition-shadow duration-200 hover:shadow-md focus-within:shadow-md">
@@ -68,7 +70,8 @@ export function ProductCard({
           {product.isNew ? (
             <Badge variant="new">{t("badge.new")}</Badge>
           ) : null}
-          {hasDeal ? (
+          {hasSale ? <Badge variant="promo">{t("product.onSale")}</Badge> : null}
+          {hasDeal && !hasSale ? (
             <Badge variant="promo">{t("badge.promo")}</Badge>
           ) : null}
         </div>
@@ -109,6 +112,7 @@ export function ProductCard({
             locale={locale}
             fromLabel={t("product.from")}
             comingLabel={t("product.priceComing")}
+            saleLabel={t("product.onSale")}
             hidePrice={isPreorderable(product.stockStatus)}
             showFrom={hasMultipleVariants}
             unitVariant={getReferenceVariant(product)}

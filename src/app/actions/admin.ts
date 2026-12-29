@@ -686,6 +686,8 @@ export async function saveProductPricesAction(
     const retail = parseAmount(formData.get(`retail-${row.id}`));
     const compareAt = parseAmount(formData.get(`compare-${row.id}`));
     const wholesale = parseAmount(formData.get(`wholesale-${row.id}`));
+    const sale = parseAmount(formData.get(`sale-${row.id}`));
+    const onSale = formData.get(`onsale-${row.id}`) === "on";
 
     if (retail === undefined || retail === null) {
       return {
@@ -695,6 +697,21 @@ export async function saveProductPricesAction(
     }
     if (compareAt === undefined || wholesale === undefined) {
       return { status: "error", message: `Montant invalide pour ${row.sku}.` };
+    }
+    if (sale === undefined) {
+      return { status: "error", message: `Prix de solde invalide pour ${row.sku}.` };
+    }
+    if (onSale && (sale === null || sale <= 0)) {
+      return {
+        status: "error",
+        message: `${row.sku} est coché en solde : il faut un prix de solde.`,
+      };
+    }
+    if (onSale && sale !== null && sale >= retail) {
+      return {
+        status: "error",
+        message: `Le prix de solde de ${row.sku} doit être plus bas que le prix de vente.`,
+      };
     }
     if (compareAt !== null && compareAt <= retail) {
       return {
@@ -708,6 +725,8 @@ export async function saveProductPricesAction(
       retail_price_cents: retail,
       compare_at_price_cents: compareAt,
       wholesale_price_cents: wholesale,
+      sale_price_cents: sale,
+      is_on_sale: onSale,
       // Un prix saisi à la main n'est plus une valeur de démonstration.
       price_is_provisional: false,
     });

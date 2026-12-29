@@ -139,7 +139,8 @@
     "stockAt": "{place}: {count} available",
     "outAt": "Out of stock in {place}",
     "placeMontreal": "Montreal",
-    "placeQuebec": "Quebec City"
+    "placeQuebec": "Quebec City",
+    "onSale": "On sale"
   },
   "stock": {
     "in_stock": "In stock",
@@ -222,7 +223,8 @@
       "prix-croissant": "Price, low to high",
       "prix-decroissant": "Price, high to low",
       "promotions": "Deals"
-    }
+    },
+    "onSale": "Sale"
   },
   "cart": {
     "title": "Cart",

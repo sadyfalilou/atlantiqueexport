@@ -1,4 +1,5 @@
 import { formatPrice, formatUnitPrice } from "@/lib/utils";
+import { currentPriceCents, isOnSale } from "@/lib/catalog/sale";
 import type { Locale, ProductVariant } from "@/lib/types";
 
 /**
@@ -13,6 +14,7 @@ export function PriceDisplay({
   hidePrice = false,
   showFrom = false,
   unitVariant,
+  saleLabel,
 }: {
   variant: ProductVariant;
   locale: Locale;
@@ -24,6 +26,8 @@ export function PriceDisplay({
   showFrom?: boolean;
   /** Format dont le prix au kilo est affiché, s'il diffère de `variant`. */
   unitVariant?: ProductVariant;
+  /** Étiquette affichée quand le format est en solde. */
+  saleLabel?: string;
 }) {
   // Un prix nul signifie « pas encore fixé » : on ne l'affiche jamais comme
   // « 0,00 $ », ni son prix au kilo.
@@ -37,14 +41,20 @@ export function PriceDisplay({
     );
   }
 
-  const hasDeal =
-    variant.compareAtPriceCents != null &&
-    variant.compareAtPriceCents > variant.retailPriceCents;
+  // En solde : le prix barré est le prix de détail. Sinon, le prix barré
+  // éventuel d'une promotion.
+  const onSale = isOnSale(variant);
+  const crossed = onSale
+    ? variant.retailPriceCents
+    : variant.compareAtPriceCents != null && variant.compareAtPriceCents > variant.retailPriceCents
+      ? variant.compareAtPriceCents
+      : null;
 
+  // Prix au kilo : celui du format de référence, comme sur la carte.
   const perKg = unitVariant ?? variant;
   const unitPrice = perKg.isVariableWeight
     ? `${formatPrice(perKg.pricePerKgCents ?? 0, locale)}/kg`
-    : formatUnitPrice(perKg.retailPriceCents, perKg.netWeightG, locale);
+    : formatUnitPrice(currentPriceCents(perKg), perKg.netWeightG, locale);
 
   return (
     <div>
@@ -53,11 +63,16 @@ export function PriceDisplay({
           <span className="text-xs text-muted">{fromLabel}</span>
         ) : null}
         <span className="tabular text-lg font-bold text-forest-900 lg:text-[1.375rem]">
-          {formatPrice(variant.retailPriceCents, locale)}
+          {formatPrice(currentPriceCents(variant), locale)}
         </span>
-        {hasDeal ? (
+        {crossed != null ? (
           <span className="tabular text-sm text-muted line-through">
-            {formatPrice(variant.compareAtPriceCents ?? 0, locale)}
+            {formatPrice(crossed, locale)}
+          </span>
+        ) : null}
+        {onSale && saleLabel ? (
+          <span className="rounded-sm bg-mango-700 px-1.5 py-0.5 text-xs font-semibold text-white">
+            {saleLabel}
           </span>
         ) : null}
       </div>

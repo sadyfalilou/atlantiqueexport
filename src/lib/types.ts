@@ -82,6 +82,9 @@ export interface ProductVariant {
   retailPriceCents: number;
   /** Prix barré, pour une promotion. */
   compareAtPriceCents?: number | null;
+  /** Prix de solde, réglé par format. Ne sert que si `isOnSale` est vrai. */
+  salePriceCents?: number | null;
+  isOnSale?: boolean;
   /** Prix professionnel — jamais servi à un compte non approuvé. */
   wholesalePriceCents?: number | null;
   /** Vrai tant que le prix affiché est une valeur de démonstration. */

@@ -49,7 +49,7 @@ function product(
   };
 }
 
-const base = { temperatures: [], onlyPromo: false, onlyNew: false, sort: "popularite" as const };
+const base = { temperatures: [], onlyPromo: false, onlySale: false, onlyNew: false, sort: "popularite" as const };
 
 describe("parseFilters", () => {
   it("retient les valeurs par défaut sur une URL vide", () => {

@@ -1,4 +1,5 @@
 import "server-only";
+import { currentPriceCents } from "@/lib/catalog/sale";
 import { createCatalogClient } from "@/lib/supabase/server";
 import type {
   Brand,
@@ -38,6 +39,8 @@ const VARIANT_COLUMNS = [
   "price_per_kg_cents",
   "retail_price_cents",
   "compare_at_price_cents",
+  "sale_price_cents",
+  "is_on_sale",
   "price_is_provisional",
   "min_qty",
   "step_qty",
@@ -94,6 +97,8 @@ function toVariant(row: Row): ProductVariant {
     pricePerKgCents: (row.price_per_kg_cents as number | null) ?? undefined,
     retailPriceCents: row.retail_price_cents as number,
     compareAtPriceCents: (row.compare_at_price_cents as number | null) ?? null,
+    salePriceCents: (row.sale_price_cents as number | null) ?? null,
+    isOnSale: Boolean(row.is_on_sale),
     // Le tarif professionnel n'est jamais servi ici.
     wholesalePriceCents: null,
     priceIsProvisional: Boolean(row.price_is_provisional),
@@ -558,7 +563,7 @@ export async function getSiteSettings(): Promise<{
 /** Prix affiché : la variante la moins chère, celle qui sert d'entrée de gamme. */
 export function getEntryVariant(product: Product) {
   return product.variants.reduce((cheapest, current) =>
-    current.retailPriceCents < cheapest.retailPriceCents ? current : cheapest,
+    currentPriceCents(current) < currentPriceCents(cheapest) ? current : cheapest,
   );
 }
 
