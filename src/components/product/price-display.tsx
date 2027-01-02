@@ -56,15 +56,19 @@ export function PriceDisplay({
     ? `${formatPrice(perKg.pricePerKgCents ?? 0, locale)}/kg`
     : formatUnitPrice(currentPriceCents(perKg), perKg.netWeightG, locale);
 
+  // Structure fixe, pour que les cartes d'une même rangée restent alignées :
+  // prix, puis ligne « ancien prix + étiquette » (toujours présente), puis prix au kilo.
   return (
     <div>
-      <div className="flex flex-wrap items-baseline gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-2">
         {showFrom ? (
           <span className="text-xs text-muted">{fromLabel}</span>
         ) : null}
         <span className="tabular text-lg font-bold text-forest-900 lg:text-[1.375rem]">
           {formatPrice(currentPriceCents(variant), locale)}
         </span>
+      </div>
+      <div className="mt-0.5 flex min-h-[1.25rem] items-center gap-2">
         {crossed != null ? (
           <span className="tabular text-sm text-muted line-through">
             {formatPrice(crossed, locale)}
